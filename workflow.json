@@ -1,0 +1,303 @@
+{
+  "name": "Sahih al-Bukhari | Arabic digest",
+  "active": false,
+  "nodes": [
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000001",
+      "name": "Manual preview",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000002",
+      "name": "Preview only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{scheduled:false}}];"
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000003",
+      "name": "Every two hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        260
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000004",
+      "name": "Delivery settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        260
+      ],
+      "parameters": {
+        "jsCode": "// Configure locally. Keep the recipient out of version control.\nreturn [{json:{scheduled:true, enabled:false, recipient:\"\"}}];"
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000005",
+      "name": "Choose number",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        110
+      ],
+      "parameters": {
+        "jsCode": "function choose(now) {\n  if (!Number.isSafeInteger(now) || now < 0) throw new Error(\"Invalid clock\");\n  const slot = Math.floor(now / 7200000);\n  // Nine empty entries in this specific Arabic edition. See scripts/check-source.mjs.\n  const empty = [5710, 5711, 5712, 5774, 5775, 6074, 6075, 6174, 6175];\n  let number = 1 + (slot % (7563 - empty.length));\n  for (const gap of empty) if (number >= gap) number++;\n  const revision = \"796b4dee5e50df901bebc7e85002677fa2758e3b\";\n  const url = \"https://raw.githubusercontent.com/fawazahmed0/hadith-api/\" +\n    revision + \"/editions/ara-bukhari/\" + number + \".json\";\n  return {slot, number, url};\n}\nfunction plan(now, config, mode, scheduled, lastSent) {\n  const chosen = choose(now);\n  const deliver = config.enabled === true && scheduled === true && mode === \"production\";\n  if (!deliver) return {...chosen, deliver: false};\n  const recipient = config.recipient;\n  if (typeof recipient !== \"string\" || recipient.length > 254 ||\n      !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[A-Za-z]{2,}$/.test(recipient) ||\n      /\\.(?:invalid|example|test|localhost)$/i.test(recipient) ||\n      /@example\\.(com|net|org)$/i.test(recipient)) {\n    throw new Error(\"Set one valid recipient in the scheduled configuration\");\n  }\n  if (lastSent != null) {\n    if (!Number.isSafeInteger(lastSent)) throw new Error(\"Invalid last-sent state\");\n    if (lastSent >= chosen.slot) return null;\n  }\n  return {...chosen, deliver: true, recipient};\n}\nconst input=$input.first().json;\nconst saved=$getWorkflowStaticData(\"global\");\nconst job=plan(Date.now(),input,$execution.mode,input.scheduled,saved.lastSentSlot);\nreturn job ? [{json:job}] : [];"
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000006",
+      "name": "Read Arabic source",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        110
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000007",
+      "name": "Prepare message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        950,
+        110
+      ],
+      "parameters": {
+        "jsCode": "function compose(source, request) {\n  if (source?.metadata?.name !== \"Sahih al Bukhari\" ||\n      !Array.isArray(source.hadiths) || source.hadiths.length > 16) {\n    throw new Error(\"Unexpected edition or response shape\");\n  }\n  const matching = source.hadiths.filter(h => h?.hadithnumber === request.number);\n  if (matching.length !== 1) throw new Error(\"Missing or ambiguous narration number\");\n  const {text, reference} = matching[0];\n  if (typeof text !== \"string\" || !/[ء-ي]/u.test(text) || text.length > 30000 ||\n      /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u202a-\\u202e\\u2066-\\u2069]/u.test(text)) {\n    throw new Error(\"Missing or unsafe Arabic text\");\n  }\n  const valid = n => Number.isSafeInteger(n) && n > 0;\n  const citation = valid(reference?.book) && valid(reference?.hadith)\n    ? \"الكتاب \" + reference.book + \" · الحديث \" + reference.hadith + \" في الكتاب\"\n    : \"رقم الرواية في المصدر \" + request.number;\n  const escape = s => s.replaceAll(\"&\",\"&amp;\").replaceAll(\"<\",\"&lt;\")\n    .replaceAll(\">\",\"&gt;\").replaceAll('\"',\"&quot;\").replaceAll(\"'\",\"&#39;\");\n  const subject = \"صحيح البخاري · حديث رقم \" + request.number;\n  const html = '<div lang=\"ar\" dir=\"rtl\" style=\"background:#060608;padding:24px;font-family:Tahoma,Arial,sans-serif\">' +\n    '<article style=\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:24px\">' +\n    '<h1 style=\"font-size:22px;color:#f4f4f6\">' + subject + '</h1>' +\n    '<p style=\"color:#b4b9c4\">' + citation + '</p>' +\n    '<p style=\"font-size:20px;line-height:2;color:#f4f4f6;white-space:pre-wrap\">' +\n    escape(text) + '</p><a style=\"color:#f05661\" href=\"' + escape(request.url) +\n    '\">مراجعة النص في المصدر العربي</a></article></div>';\n  return {...request, subject, html};\n}\nreturn [{json:compose($input.first().json,$(\"Choose number\").first().json)}];"
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000008",
+      "name": "Send enabled",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        110
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "explicit-send",
+              "leftValue": "={{ $json.deliver }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000009",
+      "name": "Send via Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1410,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.recipient }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "emailType": "html",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": false
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000010",
+      "name": "Record success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if (!$input.first().json.id) throw new Error(\"No Gmail message ID returned\");\nconst job=$(\"Prepare message\").first().json;\nconst state=$getWorkflowStaticData(\"global\");\nstate.lastSentSlot=Math.max(state.lastSentSlot ?? -1,job.slot);\nreturn [{json:{status:\"sent\",number:job.number,slot:job.slot}}];"
+      }
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000011",
+      "name": "Preview result",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1410,
+        220
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Manual preview": {
+      "main": [
+        [
+          {
+            "node": "Preview only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every two hours": {
+      "main": [
+        [
+          {
+            "node": "Delivery settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview only": {
+      "main": [
+        [
+          {
+            "node": "Choose number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery settings": {
+      "main": [
+        [
+          {
+            "node": "Choose number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose number": {
+      "main": [
+        [
+          {
+            "node": "Read Arabic source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Arabic source": {
+      "main": [
+        [
+          {
+            "node": "Prepare message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare message": {
+      "main": [
+        [
+          {
+            "node": "Send enabled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send enabled": {
+      "main": [
+        [
+          {
+            "node": "Send via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preview result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send via Gmail": {
+      "main": [
+        [
+          {
+            "node": "Record success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 90,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}
