@@ -1,0 +1,248 @@
+{
+  "title": "Sahih al-Bukhari Digest",
+  "context": "n8n  /  DELIVERY OFF",
+  "summary": "The manual export contains no Gmail node. The separate scheduled workflow ships inactive.",
+  "references": {
+    "1": {
+      "title": "Preview",
+      "spans": [
+        {
+          "file": "preview.json",
+          "start": 1,
+          "end": 153
+        }
+      ]
+    },
+    "2": {
+      "title": "Selection",
+      "spans": [
+        {
+          "file": "src/digest.mjs",
+          "start": 2,
+          "end": 32
+        },
+        {
+          "file": "workflow.json",
+          "start": 1,
+          "end": 303
+        }
+      ]
+    },
+    "3": {
+      "title": "Composition",
+      "spans": [
+        {
+          "file": "src/digest.mjs",
+          "start": 33,
+          "end": 60
+        },
+        {
+          "file": "workflow.json",
+          "start": 1,
+          "end": 303
+        }
+      ]
+    },
+    "4": {
+      "title": "Delivery",
+      "spans": [
+        {
+          "file": "workflow.json",
+          "start": 1,
+          "end": 303
+        }
+      ]
+    }
+  },
+  "flow": [
+    {
+      "icon": "clock",
+      "label": "Start",
+      "detail": "Manual or every 2h",
+      "sources": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "icon": "book",
+      "label": "Choose number",
+      "detail": "Skip edition gaps",
+      "sources": [
+        "2"
+      ]
+    },
+    {
+      "icon": "search",
+      "label": "Arabic source",
+      "detail": "Fetch and validate",
+      "sources": [
+        "3"
+      ]
+    },
+    {
+      "icon": "mail",
+      "label": "Compose email",
+      "detail": "Preview by default",
+      "sources": [
+        "3",
+        "4"
+      ]
+    }
+  ],
+  "branches": [
+    {
+      "parent": 0,
+      "condition": "Invalid recipient",
+      "icon": "stop",
+      "label": "Stop delivery",
+      "detail": "Before fetching",
+      "sources": [
+        "2"
+      ]
+    },
+    {
+      "parent": 1,
+      "condition": "Slot already sent",
+      "icon": "clock",
+      "label": "Skip delivery",
+      "detail": "No new item",
+      "sources": [
+        "2"
+      ]
+    },
+    {
+      "parent": 2,
+      "condition": "Invalid text",
+      "icon": "shield",
+      "label": "Reject response",
+      "detail": "No email built",
+      "sources": [
+        "3"
+      ]
+    },
+    {
+      "parent": 3,
+      "condition": "Enabled + live",
+      "icon": "mail",
+      "label": "Gmail send",
+      "detail": "Record slot with ID",
+      "sources": [
+        "4"
+      ]
+    }
+  ],
+  "routes": [],
+  "architecture": [
+    {
+      "name": "Manual export",
+      "nodes": [
+        {
+          "icon": "play",
+          "label": "Manual trigger",
+          "detail": "Choose current slot",
+          "sources": [
+            "1"
+          ]
+        },
+        {
+          "icon": "book",
+          "label": "Pinned edition",
+          "detail": "Read one narration",
+          "sources": [
+            "1"
+          ]
+        },
+        {
+          "icon": "text",
+          "label": "Preview result",
+          "detail": "Inspect subject and HTML",
+          "sources": [
+            "1"
+          ]
+        }
+      ],
+      "note": "The preview needs network access to the source. It has no timer or delivery step."
+    },
+    {
+      "name": "Optional delivery",
+      "nodes": [
+        {
+          "icon": "clock",
+          "label": "Two-hour timer",
+          "detail": "Check mode and slot",
+          "sources": [
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "icon": "shield",
+          "label": "Source checks",
+          "detail": "Compose right-to-left text",
+          "sources": [
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "icon": "mail",
+          "label": "Gmail",
+          "detail": "Check message ID",
+          "sources": [
+            "2",
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "note": "Only an enabled production schedule can send. A missing message ID prevents recording success."
+    }
+  ],
+  "social": {
+    "icon": "book",
+    "title": [
+      "One narration,",
+      "ready to preview."
+    ],
+    "items": [
+      {
+        "icon": "clock",
+        "label": "Choose a time slot",
+        "detail": "The selection changes every two hours.",
+        "sources": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      {
+        "icon": "book",
+        "label": "Check the narration",
+        "detail": "Match its number and Arabic text.",
+        "sources": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      {
+        "icon": "mail",
+        "label": "Preview the message",
+        "detail": "Delivery stays off by default.",
+        "sources": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    ]
+  },
+  "revision": "e0b73e2bd054b6c93e4a7b2863660dcfd742158a",
+  "visibility": "Public"
+}

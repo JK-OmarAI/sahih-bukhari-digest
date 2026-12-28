@@ -4,6 +4,29 @@
 
 **للمعاينة فقط** حمّل [ملف المعاينة](preview.json) وافتحه في n8n. شغّل المسار اليدوي لعرض النص ورقم الحديث ورابط مصدره. لا يحتوي هذا الملف على عقدة إرسال أو مؤقت. الترقيم يتبع النسخة الرقمية المحددة وقد يختلف بين الطبعات.
 
+<!-- BW-VA1 -->
+## Workflow map
+
+The manual export contains no Gmail node. The separate scheduled workflow ships inactive.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/visual-architecture/workflow-dark.png">
+  <img src="docs/visual-architecture/workflow-light.png" alt="Sahih al-Bukhari Digest · Start → Choose number → Arabic source → Compose email" width="100%">
+</picture>
+
+[Light SVG](docs/visual-architecture/workflow-light.svg) · [Dark SVG](docs/visual-architecture/workflow-dark.svg) · [Source references](docs/visual-architecture/SOURCES.md) · [Editable data](docs/visual-architecture/diagram.json)
+
+<details>
+<summary>System architecture</summary>
+
+![Sahih al-Bukhari Digest components and boundaries](docs/visual-architecture/architecture.png)
+
+[Open architecture SVG](docs/visual-architecture/architecture.svg)
+
+</details>
+
+<!-- /BW-VA1 -->
+
 ## Read before sending
 
 Import [preview.json](preview.json) in n8n. Execute the manual trigger and inspect the subject, HTML and source URL in **Preview result**. This path makes one HTTPS request for the selected number. It has no email node and requires no Gmail credential.
