@@ -1,0 +1,13 @@
+.private/
+.blackwall/
+AGENTS.md
+__pycache__/
+*.sqlite*
+.env*
+*.env
+*.bundle
+*.tmp
+*.local.json
+*history*.json
+stage.json
+proof.json

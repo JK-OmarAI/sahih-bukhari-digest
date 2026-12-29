@@ -1,5 +1,5 @@
 {
-  "name": "Sahih al-Bukhari | Arabic digest",
+  "name": "Sahih al-Bukhari V2 | Arabic digest",
   "active": false,
   "nodes": [
     {
@@ -19,21 +19,32 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        240,
         0
       ],
       "parameters": {
-        "jsCode": "return [{json:{scheduled:false}}];"
+        "jsCode": "function render(row, version, part, index, total) {\n  const escape = s => s.replaceAll(\"&\",\"&amp;\").replaceAll(\"<\",\"&lt;\")\n    .replaceAll(\">\",\"&gt;\").replaceAll('\"',\"&quot;\").replaceAll(\"'\",\"&#39;\").replaceAll(\"\\r\",\"&#13;\");\n  const ref = row.numbers.join(\"، \");\n  const url = \"https://hadeethenc.com/ar/browse/hadith/\" + row.id;\n  const subject = \"صحيح البخاري · \" + ref + (total > 1 ? \" · \" + (index+1) + \"/\" + total : \"\");\n  const section = (label, text) => text ?\n    '<h2 style=\"font-size:17px;color:#b4b9c4\">' + label + '</h2>' +\n    '<p style=\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\">' +\n    escape(text) + '</p>' : \"\";\n  const html = '<div lang=\"ar\" dir=\"rtl\" style=\"background:#060608;padding:16px;font-family:Cairo,Tahoma,Arial,sans-serif\">' +\n    '<article style=\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:22px\">' +\n    '<h1 style=\"font-size:22px;color:#f4f4f6\">' + subject + '</h1>' +\n    '<div style=\"color:#b4b9c4\">' + escape(row.reference) + ' · ' + escape(row.attribution) + '</div>' +\n    section(\"نص الحديث\",part.hadeeth) + section(\"الشرح\",part.explanation) +\n    '<a style=\"color:#f05661\" href=\"' + url + '\">المصدر والناشر · HadeethEnc.com · ' + row.id +\n    ' · ' + version + '</a></article></div>';\n  return {subject, html, url};\n}\nfunction verify(row, version, messages) {\n  const fail = () => {throw Error(\"FAIL: source or message mismatch\")};\n  if (!Number.isSafeInteger(row?.id) || row.id < 1 || row.grade !== \"صحيح\" ||\n      ![\"رواه البخاري\",\"متفق عليه\"].includes(row.attribution) ||\n      !/^v\\d+\\.\\d+\\.\\d+$/.test(version) || !Array.isArray(messages) || !messages.length ||\n      ![row.hadeeth,row.explanation].every(s => typeof s === \"string\" && /[ء-ي]/u.test(s) &&\n         !/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u202a-\\u202e\\u2066-\\u2069]/u.test(s))) fail();\n  const citation = /^صحيح البخاري \\([1-9]\\/ *[0-9]+\\) \\(([1-9]\\d{0,3})\\)(?:، \\([1-9]\\/ *[0-9]+\\) \\(([1-9]\\d{0,3})\\))?$/.exec(row.reference);\n  if (!citation || JSON.stringify(citation.slice(1).filter(Boolean).map(Number)) !== JSON.stringify(row.numbers) ||\n      !row.numbers.every(n => n <= 7563 && row.aliases.includes(n))) fail();\n  let text = \"\", explanation = \"\";\n  const decode = s => s.replaceAll(\"&#13;\",\"\\r\").replaceAll(\"&#39;\",\"'\").replaceAll(\"&quot;\",'\"')\n    .replaceAll(\"&gt;\",\">\").replaceAll(\"&lt;\",\"<\").replaceAll(\"&amp;\",\"&\");\n  for (const [i,part] of messages.entries()) {\n    if (typeof part.hadeeth !== \"string\" || typeof part.explanation !== \"string\" ||\n        (!part.hadeeth && !part.explanation) || (explanation && part.hadeeth)) fail();\n    const expected = render(row,version,part,i,messages.length);\n    for (const k of [\"html\",\"url\",\"subject\"]) if (part[k] !== expected[k]) fail();\n    const fields = [...part.html.matchAll(/<p [^>]*>([^<]*)<\\/p>/g)].map(m => decode(m[1]));\n    if (JSON.stringify(fields) !== JSON.stringify([part.hadeeth,part.explanation].filter(Boolean))) fail();\n    text += part.hadeeth;\n    explanation += part.explanation;\n  }\n  if (text !== row.hadeeth || explanation !== row.explanation) fail();\n  return true;\n}\nconst samples=[{\"row\":{\"id\":4560,\"numbers\":[6953,1],\"aliases\":[1,54,2529,3898,5070,6689,6953],\"reference\":\"صحيح البخاري (9/ 22) (6953)، (1/ 6) (1)\",\"attribution\":\"متفق عليه\",\"grade\":\"صحيح\",\"hadeeth\":\"عن عمر بن الخطاب رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّةِ، وَإِنَّمَا لِامْرِئٍ مَا نَوَى، فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، فَهِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، وَمَنْ كَانَتْ هِجْرَتُهُ لِدُنْيَا يُصِيبُهَا أَوِ امْرَأَةٍ يَتَزَوَّجُهَا، فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ».\\nوفي لفظ للبخاري: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى».\",\"explanation\":\"يُبَيِّنُ النبيُّ صلى الله عليه وسلم أنَّ كل الأعمال معتبرة بالنية، وهذا الحكم عام في جميع الأعمال من العبادات والمعاملات، فمن قصد بعمله منفعةً لم يَنَلْ إلا تلك المنفعة ولا ثواب له، ومن قصد بعمله التقرب إلى الله تعالى نال من عمله المثوبة والأجر ولو كان عملًا عاديًّا، كالأكل والشرب.\\n\\nثم ضرب صلى الله عليه وسلم مثلًا لبيان تأثير النية في الأعمال مع تساويهما في الصورة الظاهرة، فبَيَّن أنَّ من قصد بهجرته وترك وطنه ابتغاء مرضات ربه، فهجرته هجرة شرعية مقبولة يثاب عليها لصدق نيته، ومن قصد بهجرته منفعةً دنيوية، من مال، أو جاه، أو تجارة، أو زوجة، فلا ينال من هجرته إلا تلك المنفعة التي نواها، ولا نصيب له من الأجر والثواب.\"},\"version\":\"v1.9.0\",\"messages\":[{\"hadeeth\":\"عن عمر بن الخطاب رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّةِ، وَإِنَّمَا لِامْرِئٍ مَا نَوَى، فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، فَهِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، وَمَنْ كَانَتْ هِجْرَتُهُ لِدُنْيَا يُصِيبُهَا أَوِ امْرَأَةٍ يَتَزَوَّجُهَا، فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ».\\nوفي لفظ للبخاري: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى».\",\"explanation\":\"يُبَيِّنُ النبيُّ صلى الله عليه وسلم أنَّ كل الأعمال معتبرة بالنية، وهذا الحكم عام في جميع الأعمال من العبادات والمعاملات، فمن قصد بعمله منفعةً لم يَنَلْ إلا تلك المنفعة ولا ثواب له، ومن قصد بعمله التقرب إلى الله تعالى نال من عمله المثوبة والأجر ولو كان عملًا عاديًّا، كالأكل والشرب.\\n\\nثم ضرب صلى الله عليه وسلم مثلًا لبيان تأثير النية في الأعمال مع تساويهما في الصورة الظاهرة، فبَيَّن أنَّ من قصد بهجرته وترك وطنه ابتغاء مرضات ربه، فهجرته هجرة شرعية مقبولة يثاب عليها لصدق نيته، ومن قصد بهجرته منفعةً دنيوية، من مال، أو جاه، أو تجارة، أو زوجة، فلا ينال من هجرته إلا تلك المنفعة التي نواها، ولا نصيب له من الأجر والثواب.\",\"subject\":\"صحيح البخاري · 6953، 1\",\"html\":\"<div lang=\\\"ar\\\" dir=\\\"rtl\\\" style=\\\"background:#060608;padding:16px;font-family:Cairo,Tahoma,Arial,sans-serif\\\"><article style=\\\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:22px\\\"><h1 style=\\\"font-size:22px;color:#f4f4f6\\\">صحيح البخاري · 6953، 1</h1><div style=\\\"color:#b4b9c4\\\">صحيح البخاري (9/ 22) (6953)، (1/ 6) (1) · متفق عليه</div><h2 style=\\\"font-size:17px;color:#b4b9c4\\\">نص الحديث</h2><p style=\\\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\\\">عن عمر بن الخطاب رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّةِ، وَإِنَّمَا لِامْرِئٍ مَا نَوَى، فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، فَهِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، وَمَنْ كَانَتْ هِجْرَتُهُ لِدُنْيَا يُصِيبُهَا أَوِ امْرَأَةٍ يَتَزَوَّجُهَا، فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ».\\nوفي لفظ للبخاري: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى».</p><h2 style=\\\"font-size:17px;color:#b4b9c4\\\">الشرح</h2><p style=\\\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\\\">يُبَيِّنُ النبيُّ صلى الله عليه وسلم أنَّ كل الأعمال معتبرة بالنية، وهذا الحكم عام في جميع الأعمال من العبادات والمعاملات، فمن قصد بعمله منفعةً لم يَنَلْ إلا تلك المنفعة ولا ثواب له، ومن قصد بعمله التقرب إلى الله تعالى نال من عمله المثوبة والأجر ولو كان عملًا عاديًّا، كالأكل والشرب.\\n\\nثم ضرب صلى الله عليه وسلم مثلًا لبيان تأثير النية في الأعمال مع تساويهما في الصورة الظاهرة، فبَيَّن أنَّ من قصد بهجرته وترك وطنه ابتغاء مرضات ربه، فهجرته هجرة شرعية مقبولة يثاب عليها لصدق نيته، ومن قصد بهجرته منفعةً دنيوية، من مال، أو جاه، أو تجارة، أو زوجة، فلا ينال من هجرته إلا تلك المنفعة التي نواها، ولا نصيب له من الأجر والثواب.</p><a style=\\\"color:#f05661\\\" href=\\\"https://hadeethenc.com/ar/browse/hadith/4560\\\">المصدر والناشر · HadeethEnc.com · 4560 · v1.9.0</a></article></div>\",\"url\":\"https://hadeethenc.com/ar/browse/hadith/4560\"}]},{\"row\":{\"id\":2758,\"numbers\":[1521],\"aliases\":[1521,1820],\"reference\":\"صحيح البخاري (2/ 133) (1521)\",\"attribution\":\"متفق عليه\",\"grade\":\"صحيح\",\"hadeeth\":\"عن أبي هريرة رضي الله عنه قال: سمعت النبي صلى الله عليه وسلم يقول: «مَنْ حَجَّ لِلهِ فَلَمْ يَرْفُثْ وَلَمْ يَفْسُقْ رَجَعَ كَيَوْمِ وَلَدَتْهُ أُمُّهُ».\",\"explanation\":\"يُبَيِّن النبي صلى الله عليه وسلم أنَّ مَنْ حَجَّ لله تعالى ولم يرفث، والرَّفَث الجماع ومقدماته من التقبيل والمباشرة، ويطلق أيضًا على القول الفاحش، ولم يفسق، بفعل المعاصي والسيئات، \\nومن الفسوق فعل محظورات الإحرام، رَجع من حَجِّهِ مغفورًا له، كما يولد الصّبِي سالمًا من الذنوب.\"},\"version\":\"v1.9.0\",\"messages\":[{\"hadeeth\":\"عن أبي هريرة رضي الله عنه قال: سمعت النبي صلى الله عليه وسلم يقول: «مَنْ حَجَّ لِلهِ فَلَمْ يَرْفُثْ وَلَمْ يَفْسُقْ رَجَعَ كَيَوْمِ وَلَدَتْهُ أُمُّهُ».\",\"explanation\":\"يُبَيِّن النبي صلى الله عليه وسلم أنَّ مَنْ حَجَّ لله تعالى ولم يرفث، والرَّفَث الجماع ومقدماته من التقبيل والمباشرة، ويطلق أيضًا على القول الفاحش، ولم يفسق، بفعل المعاصي والسيئات، \\nومن الفسوق فعل محظورات الإحرام، رَجع من حَجِّهِ مغفورًا له، كما يولد الصّبِي سالمًا من الذنوب.\",\"subject\":\"صحيح البخاري · 1521\",\"html\":\"<div lang=\\\"ar\\\" dir=\\\"rtl\\\" style=\\\"background:#060608;padding:16px;font-family:Cairo,Tahoma,Arial,sans-serif\\\"><article style=\\\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:22px\\\"><h1 style=\\\"font-size:22px;color:#f4f4f6\\\">صحيح البخاري · 1521</h1><div style=\\\"color:#b4b9c4\\\">صحيح البخاري (2/ 133) (1521) · متفق عليه</div><h2 style=\\\"font-size:17px;color:#b4b9c4\\\">نص الحديث</h2><p style=\\\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\\\">عن أبي هريرة رضي الله عنه قال: سمعت النبي صلى الله عليه وسلم يقول: «مَنْ حَجَّ لِلهِ فَلَمْ يَرْفُثْ وَلَمْ يَفْسُقْ رَجَعَ كَيَوْمِ وَلَدَتْهُ أُمُّهُ».</p><h2 style=\\\"font-size:17px;color:#b4b9c4\\\">الشرح</h2><p style=\\\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\\\">يُبَيِّن النبي صلى الله عليه وسلم أنَّ مَنْ حَجَّ لله تعالى ولم يرفث، والرَّفَث الجماع ومقدماته من التقبيل والمباشرة، ويطلق أيضًا على القول الفاحش، ولم يفسق، بفعل المعاصي والسيئات، \\nومن الفسوق فعل محظورات الإحرام، رَجع من حَجِّهِ مغفورًا له، كما يولد الصّبِي سالمًا من الذنوب.</p><a style=\\\"color:#f05661\\\" href=\\\"https://hadeethenc.com/ar/browse/hadith/2758\\\">المصدر والناشر · HadeethEnc.com · 2758 · v1.9.0</a></article></div>\",\"url\":\"https://hadeethenc.com/ar/browse/hadith/2758\"}]},{\"row\":{\"id\":2759,\"numbers\":[1520],\"aliases\":[1520],\"reference\":\"صحيح البخاري (2/ 133) (1520)\",\"attribution\":\"رواه البخاري\",\"grade\":\"صحيح\",\"hadeeth\":\"عَنْ عَائِشَةَ أُمِّ المُؤْمِنِينَ رَضِيَ اللَّهُ عَنْهَا أَنَّهَا قَالَتْ: يَا رَسُولَ اللَّهِ، نَرَى الجِهَادَ أَفْضَلَ العَمَلِ، أَفَلاَ نُجَاهِدُ؟ قَالَ: «لَا، لَكُنَّ أَفْضَلُ الجِهَادِ: حَجٌّ مَبْرُورٌ».\",\"explanation\":\"كَانَ الصحابةُ رضيَ الله عنهم يَرون الجهادَ في سبيل الله ومقاتلة الأعداء من أفضل الأعمال، \\nفسألت عائشة رضي الله عنها النبي صلى الله عليه وسلم أنْ يجاهِدْن؟ \\n\\nفأرشَدَهُنَّ صلى الله عليه وسلم إلى أفضل الجهاد في حقِّهن وهو الحج المبرور الموافق للكتاب والسنة، السالم من الإثم والرياء.\"},\"version\":\"v1.9.0\",\"messages\":[{\"hadeeth\":\"عَنْ عَائِشَةَ أُمِّ المُؤْمِنِينَ رَضِيَ اللَّهُ عَنْهَا أَنَّهَا قَالَتْ: يَا رَسُولَ اللَّهِ، نَرَى الجِهَادَ أَفْضَلَ العَمَلِ، أَفَلاَ نُجَاهِدُ؟ قَالَ: «لَا، لَكُنَّ أَفْضَلُ الجِهَادِ: حَجٌّ مَبْرُورٌ».\",\"explanation\":\"كَانَ الصحابةُ رضيَ الله عنهم يَرون الجهادَ في سبيل الله ومقاتلة الأعداء من أفضل الأعمال، \\nفسألت عائشة رضي الله عنها النبي صلى الله عليه وسلم أنْ يجاهِدْن؟ \\n\\nفأرشَدَهُنَّ صلى الله عليه وسلم إلى أفضل الجهاد في حقِّهن وهو الحج المبرور الموافق للكتاب والسنة، السالم من الإثم والرياء.\",\"subject\":\"صحيح البخاري · 1520\",\"html\":\"<div lang=\\\"ar\\\" dir=\\\"rtl\\\" style=\\\"background:#060608;padding:16px;font-family:Cairo,Tahoma,Arial,sans-serif\\\"><article style=\\\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:22px\\\"><h1 style=\\\"font-size:22px;color:#f4f4f6\\\">صحيح البخاري · 1520</h1><div style=\\\"color:#b4b9c4\\\">صحيح البخاري (2/ 133) (1520) · رواه البخاري</div><h2 style=\\\"font-size:17px;color:#b4b9c4\\\">نص الحديث</h2><p style=\\\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\\\">عَنْ عَائِشَةَ أُمِّ المُؤْمِنِينَ رَضِيَ اللَّهُ عَنْهَا أَنَّهَا قَالَتْ: يَا رَسُولَ اللَّهِ، نَرَى الجِهَادَ أَفْضَلَ العَمَلِ، أَفَلاَ نُجَاهِدُ؟ قَالَ: «لَا، لَكُنَّ أَفْضَلُ الجِهَادِ: حَجٌّ مَبْرُورٌ».</p><h2 style=\\\"font-size:17px;color:#b4b9c4\\\">الشرح</h2><p style=\\\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\\\">كَانَ الصحابةُ رضيَ الله عنهم يَرون الجهادَ في سبيل الله ومقاتلة الأعداء من أفضل الأعمال، \\nفسألت عائشة رضي الله عنها النبي صلى الله عليه وسلم أنْ يجاهِدْن؟ \\n\\nفأرشَدَهُنَّ صلى الله عليه وسلم إلى أفضل الجهاد في حقِّهن وهو الحج المبرور الموافق للكتاب والسنة، السالم من الإثم والرياء.</p><a style=\\\"color:#f05661\\\" href=\\\"https://hadeethenc.com/ar/browse/hadith/2759\\\">المصدر والناشر · HadeethEnc.com · 2759 · v1.9.0</a></article></div>\",\"url\":\"https://hadeethenc.com/ar/browse/hadith/2759\"}]}];\nconst {row,version,messages}=samples[Math.floor(Date.now()/7200000)%samples.length];\nverify(row,version,messages);\nreturn messages.map(m=>({json:{...m,deliver:false,id:row.id,version}}));"
       }
     },
     {
       "id": "7433c3fa-fb93-4dbd-9aad-000000000003",
+      "name": "Preview result",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000004",
       "name": "Every two hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [
         0,
-        260
+        300
       ],
       "parameters": {
         "rule": {
@@ -47,104 +58,72 @@
       }
     },
     {
-      "id": "7433c3fa-fb93-4dbd-9aad-000000000004",
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000005",
       "name": "Delivery settings",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         220,
-        260
+        300
       ],
       "parameters": {
-        "jsCode": "// Configure locally. Keep the recipient out of version control.\nreturn [{json:{scheduled:true, enabled:false, recipient:\"\"}}];"
-      }
-    },
-    {
-      "id": "7433c3fa-fb93-4dbd-9aad-000000000005",
-      "name": "Choose number",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        480,
-        110
-      ],
-      "parameters": {
-        "jsCode": "function choose(now) {\n  if (!Number.isSafeInteger(now) || now < 0) throw new Error(\"Invalid clock\");\n  const slot = Math.floor(now / 7200000);\n  // Nine empty entries in this specific Arabic edition. See scripts/check-source.mjs.\n  const empty = [5710, 5711, 5712, 5774, 5775, 6074, 6075, 6174, 6175];\n  let number = 1 + (slot % (7563 - empty.length));\n  for (const gap of empty) if (number >= gap) number++;\n  const revision = \"796b4dee5e50df901bebc7e85002677fa2758e3b\";\n  const url = \"https://raw.githubusercontent.com/fawazahmed0/hadith-api/\" +\n    revision + \"/editions/ara-bukhari/\" + number + \".json\";\n  return {slot, number, url};\n}\nfunction plan(now, config, mode, scheduled, lastSent) {\n  const chosen = choose(now);\n  const deliver = config.enabled === true && scheduled === true && mode === \"production\";\n  if (!deliver) return {...chosen, deliver: false};\n  const recipient = config.recipient;\n  if (typeof recipient !== \"string\" || recipient.length > 254 ||\n      !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[A-Za-z]{2,}$/.test(recipient) ||\n      /\\.(?:invalid|example|test|localhost)$/i.test(recipient) ||\n      /@example\\.(com|net|org)$/i.test(recipient)) {\n    throw new Error(\"Set one valid recipient in the scheduled configuration\");\n  }\n  if (lastSent != null) {\n    if (!Number.isSafeInteger(lastSent)) throw new Error(\"Invalid last-sent state\");\n    if (lastSent >= chosen.slot) return null;\n  }\n  return {...chosen, deliver: true, recipient};\n}\nconst input=$input.first().json;\nconst saved=$getWorkflowStaticData(\"global\");\nconst job=plan(Date.now(),input,$execution.mode,input.scheduled,saved.lastSentSlot);\nreturn job ? [{json:job}] : [];"
+        "jsCode": "function plan(now, config, mode) {\n  if (!Number.isSafeInteger(now) || now < 0) throw Error(\"Invalid clock\");\n  const slot = Math.floor(now / 7200000);\n  const deliver = config.enabled === true && config.scheduled === true && mode === \"production\";\n  if (!deliver) return {slot, deliver};\n  const {recipient} = config;\n  if (typeof recipient !== \"string\" || recipient.length > 254 ||\n      !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[A-Za-z]{2,}$/.test(recipient) ||\n      /\\.(?:invalid|example|test|localhost)$/i.test(recipient) ||\n      /@example\\.(com|net|org)$/i.test(recipient)) throw Error(\"Set one consenting recipient\");\n  return {slot, deliver, recipient};\n}\nconst job=plan(Date.now(),{scheduled:true,enabled:false,recipient:\"\"},$execution.mode);\nreturn job.deliver ? [{json:{...job,release:\"971858dd279d531956c885e4ce88b3982c7c57537b84ddb0aeff19ca81885ad2\"}}] : [];"
       }
     },
     {
       "id": "7433c3fa-fb93-4dbd-9aad-000000000006",
-      "name": "Read Arabic source",
+      "name": "Reserve once",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        720,
-        110
+        460,
+        300
       ],
       "parameters": {
-        "url": "={{ $json.url }}",
+        "method": "POST",
+        "url": "http://127.0.0.1:8764/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({slot:$json.slot,recipient:$json.recipient,release:$json.release}) }}",
         "options": {
           "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
           "response": {
             "response": {
               "responseFormat": "json"
             }
           }
         }
-      }
+      },
+      "retryOnFail": false
     },
     {
       "id": "7433c3fa-fb93-4dbd-9aad-000000000007",
-      "name": "Prepare message",
+      "name": "Verify before sending",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        950,
-        110
+        700,
+        300
       ],
       "parameters": {
-        "jsCode": "function compose(source, request) {\n  if (source?.metadata?.name !== \"Sahih al Bukhari\" ||\n      !Array.isArray(source.hadiths) || source.hadiths.length > 16) {\n    throw new Error(\"Unexpected edition or response shape\");\n  }\n  const matching = source.hadiths.filter(h => h?.hadithnumber === request.number);\n  if (matching.length !== 1) throw new Error(\"Missing or ambiguous narration number\");\n  const {text, reference} = matching[0];\n  if (typeof text !== \"string\" || !/[ء-ي]/u.test(text) || text.length > 30000 ||\n      /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u202a-\\u202e\\u2066-\\u2069]/u.test(text)) {\n    throw new Error(\"Missing or unsafe Arabic text\");\n  }\n  const valid = n => Number.isSafeInteger(n) && n > 0;\n  const citation = valid(reference?.book) && valid(reference?.hadith)\n    ? \"الكتاب \" + reference.book + \" · الحديث \" + reference.hadith + \" في الكتاب\"\n    : \"رقم الرواية في المصدر \" + request.number;\n  const escape = s => s.replaceAll(\"&\",\"&amp;\").replaceAll(\"<\",\"&lt;\")\n    .replaceAll(\">\",\"&gt;\").replaceAll('\"',\"&quot;\").replaceAll(\"'\",\"&#39;\");\n  const subject = \"صحيح البخاري · حديث رقم \" + request.number;\n  const html = '<div lang=\"ar\" dir=\"rtl\" style=\"background:#060608;padding:24px;font-family:Tahoma,Arial,sans-serif\">' +\n    '<article style=\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:24px\">' +\n    '<h1 style=\"font-size:22px;color:#f4f4f6\">' + subject + '</h1>' +\n    '<p style=\"color:#b4b9c4\">' + citation + '</p>' +\n    '<p style=\"font-size:20px;line-height:2;color:#f4f4f6;white-space:pre-wrap\">' +\n    escape(text) + '</p><a style=\"color:#f05661\" href=\"' + escape(request.url) +\n    '\">مراجعة النص في المصدر العربي</a></article></div>';\n  return {...request, subject, html};\n}\nreturn [{json:compose($input.first().json,$(\"Choose number\").first().json)}];"
+        "jsCode": "function render(row, version, part, index, total) {\n  const escape = s => s.replaceAll(\"&\",\"&amp;\").replaceAll(\"<\",\"&lt;\")\n    .replaceAll(\">\",\"&gt;\").replaceAll('\"',\"&quot;\").replaceAll(\"'\",\"&#39;\").replaceAll(\"\\r\",\"&#13;\");\n  const ref = row.numbers.join(\"، \");\n  const url = \"https://hadeethenc.com/ar/browse/hadith/\" + row.id;\n  const subject = \"صحيح البخاري · \" + ref + (total > 1 ? \" · \" + (index+1) + \"/\" + total : \"\");\n  const section = (label, text) => text ?\n    '<h2 style=\"font-size:17px;color:#b4b9c4\">' + label + '</h2>' +\n    '<p style=\"font-size:20px;line-height:2;white-space:pre-wrap;color:#f4f4f6\">' +\n    escape(text) + '</p>' : \"\";\n  const html = '<div lang=\"ar\" dir=\"rtl\" style=\"background:#060608;padding:16px;font-family:Cairo,Tahoma,Arial,sans-serif\">' +\n    '<article style=\"max-width:640px;margin:auto;background:#0d0e12;border-top:4px solid #c81e2b;padding:22px\">' +\n    '<h1 style=\"font-size:22px;color:#f4f4f6\">' + subject + '</h1>' +\n    '<div style=\"color:#b4b9c4\">' + escape(row.reference) + ' · ' + escape(row.attribution) + '</div>' +\n    section(\"نص الحديث\",part.hadeeth) + section(\"الشرح\",part.explanation) +\n    '<a style=\"color:#f05661\" href=\"' + url + '\">المصدر والناشر · HadeethEnc.com · ' + row.id +\n    ' · ' + version + '</a></article></div>';\n  return {subject, html, url};\n}\nfunction verify(row, version, messages) {\n  const fail = () => {throw Error(\"FAIL: source or message mismatch\")};\n  if (!Number.isSafeInteger(row?.id) || row.id < 1 || row.grade !== \"صحيح\" ||\n      ![\"رواه البخاري\",\"متفق عليه\"].includes(row.attribution) ||\n      !/^v\\d+\\.\\d+\\.\\d+$/.test(version) || !Array.isArray(messages) || !messages.length ||\n      ![row.hadeeth,row.explanation].every(s => typeof s === \"string\" && /[ء-ي]/u.test(s) &&\n         !/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u202a-\\u202e\\u2066-\\u2069]/u.test(s))) fail();\n  const citation = /^صحيح البخاري \\([1-9]\\/ *[0-9]+\\) \\(([1-9]\\d{0,3})\\)(?:، \\([1-9]\\/ *[0-9]+\\) \\(([1-9]\\d{0,3})\\))?$/.exec(row.reference);\n  if (!citation || JSON.stringify(citation.slice(1).filter(Boolean).map(Number)) !== JSON.stringify(row.numbers) ||\n      !row.numbers.every(n => n <= 7563 && row.aliases.includes(n))) fail();\n  let text = \"\", explanation = \"\";\n  const decode = s => s.replaceAll(\"&#13;\",\"\\r\").replaceAll(\"&#39;\",\"'\").replaceAll(\"&quot;\",'\"')\n    .replaceAll(\"&gt;\",\">\").replaceAll(\"&lt;\",\"<\").replaceAll(\"&amp;\",\"&\");\n  for (const [i,part] of messages.entries()) {\n    if (typeof part.hadeeth !== \"string\" || typeof part.explanation !== \"string\" ||\n        (!part.hadeeth && !part.explanation) || (explanation && part.hadeeth)) fail();\n    const expected = render(row,version,part,i,messages.length);\n    for (const k of [\"html\",\"url\",\"subject\"]) if (part[k] !== expected[k]) fail();\n    const fields = [...part.html.matchAll(/<p [^>]*>([^<]*)<\\/p>/g)].map(m => decode(m[1]));\n    if (JSON.stringify(fields) !== JSON.stringify([part.hadeeth,part.explanation].filter(Boolean))) fail();\n    text += part.hadeeth;\n    explanation += part.explanation;\n  }\n  if (text !== row.hadeeth || explanation !== row.explanation) fail();\n  return true;\n}\nfunction fingerprint(row) {\n  return JSON.stringify([row.id,row.numbers,row.aliases,row.reference,row.attribution,row.grade,row.hadeeth,row.explanation]);\n}\nconst input=$input.first().json;\nif ([\"sent\",\"skipped\"].includes(input.status)) return [];\nif(input.status===\"exhausted\") throw Error(\"Rotation exhausted. Review new sources.\");\nconst {row,version,messages,part,ticket}=input;\nconst job=$(\"Delivery settings\").first().json;\nconst hash=s=>require(\"crypto\").createHash(\"sha256\").update(s).digest(\"hex\");\nconst pins={\"2758\":\"6a55dd55a63b3b513036af80a1af8a8e599c0c95eeb2484785342ebfe2eca005\",\"2759\":\"f9a82a5727f3653c58a7f013da7a1ec7b72604f5c3f3b790bbda04417bb97225\",\"2944\":\"03a04974000bc7c942dbb76c4924736a8be240c4f866ab76fa81b4d90ce197e4\",\"2945\":\"b9213644cd13d527617f25ac7bd2f6f6a76289705353898253936c10f516df04\",\"2949\":\"5eeb2a7774a9a9d8abe3ab30b16a371b061f1746d43151f1dc4052fc573bcc15\",\"2961\":\"fa7e3297d9747304be9e6d696ff21fe1ae1049ae5cb1f2b7ec9e4619d2c664c5\",\"2962\":\"b24d494f3831b6fda29e4af093f65bc96d606e83f3e11c5c90132a628a83a110\",\"2964\":\"807b5e45a09a0e93ea72528051abe7540eb44a051d5d9dacc9403dd1d6ea6226\",\"2967\":\"caf53b7618c75a9408508724fc4f42bf6a29b511ce21a9ceaf939f903dcbc8de\",\"2969\":\"6cfa6ab4b824865e0c89f65276bcdb9ee401f938f6599873e414d4c0d8842a6f\",\"2971\":\"2ed3b99df2a6d8b875841a0b4120a4b9f80428222e673f11df2a0e3929345253\",\"2980\":\"7c15a8e79c34e56c38752b72a3ca4c2651b057b4ce01642e10083a371f0eea40\",\"2981\":\"343dd348c31a37cd85981379a1724c65810b699a0ea2fac70f4cafd29dac3c1a\",\"2984\":\"81f376811d173b7416beea7232aa77441e694ff4774a71c3ac4fd2f81ef3d64c\",\"2985\":\"4cad5abaf50b72e88ae84f8b9c9462231eff4a1d808bdae82d9492f30824d337\",\"2986\":\"2ba797907f3b03ee4d03c7bd7b314fa1b3025959cae563eecc4f0cf8d23dc765\",\"2987\":\"87a69621a4c5086187f58c53979fba5c8b9b48d9803cd2df9e7943ca5b88c483\",\"2997\":\"57d301025ac169b04d1dacbfaf1497c166af3d8bdffc4b8d45c367a22bb11311\",\"3010\":\"f0cc380789d9e11314f28f1e65ae505f0e488e05ad249f95e5fdd9b7d89b42fc\",\"3013\":\"e8c3b85969495881cdd138483d4d19e85055000d2037e66bbb2209994a29da40\",\"3014\":\"c5dfbbd1b444d7a151770db3c25e6dd4e4f52dad324ac86acdfb7679844a1903\",\"3018\":\"667f812961f1b0e042d2b7272c03ebb78fa5e6b4e84017f0a347a8215e5b703f\",\"3024\":\"71d5c8575d96a378711f66b9a9e985ac296c24a81ac04dd35d7b5c819387f301\",\"3029\":\"8f13a95f24d8e77783010ea77764ebe2d662502c5e7334a7b4c108dd13cb915e\",\"3030\":\"5c0a19ea754d557c04ecfa940ed123c7a70cea01c1cc542bfc44d83ba5e0d250\",\"3033\":\"a01e393046b18c9dfee9a56b1b12f27051221825ca57a72e6f22c3355c573286\",\"3044\":\"edb977e42917c4a89c715bd75161e34b01a65f9418b3cc4a9296a749923bfcde\",\"3060\":\"4a7a2564324c6acd235e230bfde27133f819830201e55de1f3be8e0662af599a\",\"3063\":\"467d7877d1032e052160ac733d4dfea55728e517a5e886faec970b7af341b6fc\",\"3078\":\"a396a1e2c18ad9ef4d2f795c2049d48f9406801a829dc75d7b8391a9b7da96ef\",\"3086\":\"69f12eb8d2ddf3a9cdd0416a2e2ddb37c63492b39a7c4d1da82d8e9c95c12908\",\"3087\":\"40fbccb51c7496d2bc694bda903d7ddc3cc562334c67c138700e11628b50e6d9\",\"3095\":\"85dc5ae175a5cd48700e6215ed6aee7505e199b475b5cd00afbc54f83756182c\",\"3096\":\"9feefe5ef1b42bf7dcdd5b8897c1521aff1c6438ebc85f7dc93d8891188b787b\",\"3103\":\"ab7fbf99f34828db09c599cc24721c71061e44656c5bd209aa9b424c9532402b\",\"3104\":\"77af33f94537888ada5f6db24dd5541b1ecf82e8a348e9005cea547a36996fe1\",\"3109\":\"3175b502269c9a29cc58550e5aa34e4b41ef121e5a718c8a0dae3044c1bb27fa\",\"3110\":\"9e2aa9831fb71539768480b90f6651f92c23f1a576d4b55b019a608f8f0469cc\",\"3127\":\"2330b7aa10ad329df57e4ece24d7b3cd19ea94077ca23f8f5b2ee47c4d3bbd19\",\"3135\":\"2454c877f0f5b28fd860f6a5c0d43146458a96e8ba9a621563e798a2a923426b\",\"3143\":\"8121ce92812210a6732fcd6b45203e746cf296c93c5ad89bfc7956060a1f2d2c\",\"3144\":\"f4588aa53fc0b668df68a94f4febc4d25d2ee19419a3372ac41e27fe59ee0e91\",\"3145\":\"a9cc116ce890a998dd70da4a6fb46d11cfa47121879d2ae1b228b4d267cb0e59\",\"3150\":\"e7f0900a8e17f1f0e426598a4fd04acc26e9f2fcba41a35d9819c1296837f31b\",\"3153\":\"768777d4c6de1bdcc645251f481746ffb51eb2917e4b158951d2e30aab78bcf4\",\"3156\":\"5005b4dd27345b73f215372310ccba97073ff394a222f105a7a37dfe0977d521\",\"3160\":\"1458d1629ba685340606dce5beeaa8fb0e18a31475e1a767292038dfedeb221c\",\"3174\":\"642319fc1d9547832aa742b4ce1f407d07cfa4d2cef43d4b37a147511d5eb819\",\"3185\":\"81483c1d1c203a36055d41b8b7a15385724fc5ffcb7fa841052901e4cd386ccb\",\"3220\":\"598c5111eaae7624dace74574724f2340fed3ef152009cd4d1bca93a24548e57\",\"3228\":\"7796565cec297698a8ef4ecbe0cac9321c2dba28bfa5cb197237cad2cb6949b8\",\"3285\":\"82f0b382d080c2807662dc3604d27f37ea4d3c90ba3c4f5c7f27681fc746464e\",\"3293\":\"ed1417c23890bee62a541d449fddac15c0c9c00b0acb729a5d5cfccd36f43fd1\",\"3310\":\"2917c7cb09986562026c53be956ce18223e654ebb13f71c779134cd3df1d5a59\",\"3313\":\"959c4ec601aad4d0ccf2150717894cf33d8b13a4b408c46de31a0d85e172534a\",\"3331\":\"3c3caaabc28dc4fb3254f956d2b338d59bd2db1a6c9306d2edc427f5d2143364\",\"3341\":\"7b441da8461d8120efc05e6792abcde3bd0d22bd7d7fa4a4dc43b814e2e2ada0\",\"3345\":\"fba3481e391a0769786c41ae8eb5b7b0371388084fe638df81f5aa3c26de53d7\",\"3354\":\"dd615d49d94e9485156e6e25704841e7f533658d68180c8156e9616fe2ac219b\",\"3355\":\"a99d0bda5d7272f0a7b6922634869478606b4d274ac3c7311bbb174ac370ed5c\",\"3358\":\"705931b55024e425d1fb6118e1efb1839a11a8e2857e93466719c3273de41f77\",\"3365\":\"3d960f2ccd18f0646f8c172699db778fd9d0670d975775d22ef7c7838b2f9396\",\"3367\":\"33182e3dca04ab267e9150bb8d58940a8c245707b5d2bf1ec5975edb8c4cc650\",\"3379\":\"8fa19571f259cede2e8f40d7063f34873494b20d14d75a3753289eb0fc5134de\",\"3406\":\"2f258745ec71de5c1ced26ebe4b47b27f3be2ebd2173ce0199f5c753be90df9e\",\"3407\":\"37dd76203e9abd827a27e82e66840d819c129a052861a09c5d97d4eb5830bcfe\",\"3409\":\"9a12ed6a30df2c153cffcb9ab013d6d70114e3f820cd3e788d878210aa1512a9\",\"3410\":\"feba7d58d92fe97f1a5b8ac03b88cd87b93e5fb4a5b4ab1fd835f11ae7bebdfb\",\"3414\":\"056deaf38eebc11f7ef7a89153287249c67f9e6802aa5c6306cad68fce95688c\",\"3417\":\"54e34dea0b1cd6d1b0e8f47e1c0c8d1f7e106f816496c8cadce5f5e1533c3e2e\",\"3419\":\"543d9c47df76f269cfe3d4c73f84d84093b9f5c6c4a025b978d6d04b75c54198\",\"3422\":\"074310b6f56e8024fe46f20ac707fa4023ca4297f9fa7b6a6c312c93aec38ea4\",\"3437\":\"6d91829c8a7af43f34289cec1bce5c77f4380d57b6f69b20b64bc9f39ff80a5d\",\"3438\":\"796e6c84ea23de9eb057644f32fbb1b174e730a6735206d2822a3d6806e7cdbc\",\"3444\":\"58b0a80701ca89b3b4434bafb0f0a0381ec0a72746a8c88cd6122ac12c91bf90\",\"3461\":\"077a68b2e9677bb9948a30fb3674ec502f604e6618da8ad3e1632580711b76e7\",\"3475\":\"59ec167f511bac5df8bf31195a2fd6a48b65ef54d26abb96466bb35fd9f2a246\",\"3503\":\"d5fa8f9bc7080fbfa808e84abd9e7592444a8d7d25936437534ff18cb6f38aed\",\"3529\":\"9c6189169289d628d5c87b4218aad4c6c747e3302a9203c4dc93a5bc80e0e00c\",\"3534\":\"857e0ef146fdea592f203451056963a0a346aba93af7b5d96cac83e52797bb2f\",\"3546\":\"e2528eb5bfcf3c414c29cabd9796614046fb152c809fabc4e6cdc57b5a916090\",\"3553\":\"77cc3fdccacd8c7bdfd6c90de4fdd0c916374093ace9e6a7e402c0674aea7222\",\"3554\":\"07d7ebf12a079c7773cc6eb9694483951ab0a48db92143d4a15132cf7d4a877e\",\"3571\":\"4f9bd39106490eede7ff9fdfc6fd1bc7932716ebfe6804284de236d188d9096a\",\"3573\":\"d53b0a92f119dc08651e9fe003cdced64bacdffd17dfd7adfc111cbb712a2837\",\"3578\":\"2c17132f55581ef9ffb0553d02251f53223335729b109ac1eb5663da3660c3d4\",\"3581\":\"4fa2724a3e3fd4c237c20c2c6c50cc13c6abdb015cffd5b23f4ed2fe689190b2\",\"3586\":\"dcfd060be7086e2a12c654ac91f32a19f228df3b57744ab24cedbd0abe7f7eca\",\"3599\":\"5b29af40b234b23308e07ddd47e2fcf71d63d520e524a2a8a9fd0fffe5e5639f\",\"3636\":\"519e9049b43818bdeea001ae441bf954dad1044bfb1b0735a9bf6799fd1af57a\",\"3686\":\"f4e6e0d7fbbb22eb742c82a55127d38ffb30d2e07f617e40b83dd405c505c01e\",\"3689\":\"e11005c5b4eaa012fa423314d75fab12fe0b55869a1338cdd6324c1fbccb7791\",\"3700\":\"8ed1fb0bdc420dbb55078e9cd449c998904faee03ef19205e8bd8d798f2e7dfa\",\"3701\":\"7606c159d6bbec9acbdf49350f6563684b4b81a9da6fe18d4d5253c4af1ef29f\",\"3702\":\"2626f63bb196a0ccbda6a1955541eeddd1e55ff87566b88453997313970e5e7f\",\"3703\":\"b42e9a09ad224c2042fbc4d21e93c5376f184a02e2d9d70af3d67935411259e0\",\"3706\":\"5da67586da13eeaa0b9871e1d199e87b612afb85ee5126a28a6420945c5e19e9\",\"3714\":\"7426d3b2bd8d86ffc78ea066f230b9642f39738172ef88c8e9531c3f169ed517\",\"3716\":\"e3b628b7f527c14eebeffc8c150113f12127f896dc7d6065f426f56f2da2ce82\",\"3731\":\"91aff15ea37e254380253f3f6b333bc3b72a809c4133876c8595e2362d5f0edf\",\"3738\":\"732dc336da25cd67bbb1eb9337c0349e55c927dc6ea9dfd02f74b4031fbc4000\",\"3753\":\"6ae3bd6f30c3526b5c129ac075eb9c61fc02b76987fc44fc859a2af59fd455b3\",\"3756\":\"242dd4f414cfe647a8ba82273bb7a51673a7a12c1d8f22f8b62cc932b4092ce0\",\"3785\":\"3a884296611a372bc6b73eb7de94a34e8e944668498f77fa4ebf92fb0f37644a\",\"3854\":\"f7639347db595a275445600fe61308e94b541bea1cf0fa70909b7ba03290d6ed\",\"4177\":\"06bd34fbcc0ea3b6551f16af2c1d4ab127237c9aa8c1261e188eef6e3a875e93\",\"4180\":\"66f58ee06ce12c4b4be5e91851bcb8f87fb0a5345280ac325b6572685a09bd25\",\"4196\":\"d7ead04a9660ec1f53731c029819f9146e256f3a1d9b6d6a02ee80ec44db5daf\",\"4198\":\"695d0dc4a1bbef9c5c617121a0fb158218e0428d547e157f300af9b3fad9635d\",\"4202\":\"05ecf6ceb3b6ae3c6d5cad104bbcabbb584ca03b53daba36213dabe32c0d3ab1\",\"4204\":\"9821524885ee2cab33e81de8a71542ecaf655e35f7e3a059da1a1f6e0d511c66\",\"4206\":\"96d11d8930c708733786638260a9c00694e062abe8a7dd07ade388707c7c94de\",\"4211\":\"4ff1cf184ee04d11343367122be28b98ac2ad14ae9b2640b6c547065ab41d64c\",\"4233\":\"e51542ee111cdd260acac0702a774334e4dd0cb33370cb50eaaa4af4f1e00960\",\"4236\":\"9d4ebf9a096ed46df3118712cbfdbc5f7827c7bb83d54fac6c4a3bac252f0bc7\",\"4243\":\"76f5d0d29fa4847cc7a27b6ee3b9a283704c2e655d052c217027b1b5cb7d555d\",\"4295\":\"fb8dd096ba69da460f0086e45293b8b7b44027e856554044f40a1de24da95311\",\"4304\":\"b0d0eb0ab357a1338635af78aaef7d3bb07f8b3962d79c56d8a7aac5f0a6a6f2\",\"4314\":\"153a158cdc61184f14526fd58f57fb6c7d5d1b2f590581d93080a5595a655a95\",\"4322\":\"0ca68b990cd24b5260eccc209641af966d011123a9b227caa06d67c8e5306e87\",\"4436\":\"71805a96ef76e9b38da5d881eaac30b6bf787e201f9af47786af62780f0254f5\",\"4438\":\"2fdf18f6b3127d0702637bb40c86bf8e30ee62a5f6ead003b9873806093028b7\",\"4454\":\"44b22ed986a0a678b9c238edf79eb2cd63664f0a86ac00b28d7d69650dfab1cf\",\"4457\":\"29115669c26495b0ec78212668ab246ee94add510d3877fbf33758b373db007d\",\"4495\":\"42eaf89843b4bf8d0af0334f9074c91265d2f91b074f1c4374fde66fb441d877\",\"4498\":\"a662b4039fab6332f0f55164f9f7e949c1c65cf9b169defe8d53808be43c62c0\",\"4503\":\"aad9de9203a7d029e9266f819f4544609cc61746e386c5bad6007cff6f92bb44\",\"4520\":\"4c221b2dc5011e50f4d816f72edb0e646e474efa72d2fbdccfe7cb7c33361f6f\",\"4527\":\"6a99db14fb899f9000fd11cbd01c13a1c87215dc4f205f4b5d6e9c0e2b43404f\",\"4535\":\"524575a81b376b3bd531ca30c5df4efbab54b2e4751df49cde966c3e7bdc1d0b\",\"4538\":\"36d8978b0eb18ea71f23f1aefb20a0b8a7bcb4c9a40beef61e780e1d717bbb7f\",\"4540\":\"27f5b6978f4087408d3bc4810aea050552aad8625be3b52489509ae5e0d0ef95\",\"4545\":\"7f4a2dce2e1d36d07d9277e3d40a8bcb413d6ec6a92a48d97a442a0bd66d1d43\",\"4549\":\"dd8e37eaba3f0348ae8565defac3e604769be96abff89c32623656a7d282b865\",\"4556\":\"3041a6702cb323e335e11358e8643c6bebd614b684628669bd61cd89cb91ee9d\",\"4559\":\"561e4037c961ef1938ec13bce5ed03a11053a97fece38ae6ad196824f582803e\",\"4560\":\"846e3638d97600b538a821960ce916ae1b24fe946d6baedc6cf2f4f423ffb72a\",\"4566\":\"bed1bd8efc29a1a90297a3252041ccf5249ddfef22a2a39f33533f462a255c9b\",\"4568\":\"e1c8da8ca3696ef69bf1290e1041f46db19fe5d2f5d3c8e3c6d989c89f13078d\",\"4704\":\"2e895ed9e41139402a9d27282d74bf75545cf39708f858c8df5ffd96a569cca2\",\"4709\":\"cd88c9e5dd5540ee6c2807148cb30f8fed95870bdceb4d1de966c841c943af63\",\"4714\":\"7e747f7db145d1f0749e326ecbb69ac5bec7e614a74cdefec2349f03b67c6269\",\"4717\":\"ba4f4e17a29517888a55b0de4253a84d85be3b02ca3a2925876e00a609adc557\",\"4792\":\"6dba8c21d6bf4a286c85296e864d383e3b639f6ed23c9a7a46fbe91f68395d76\",\"4814\":\"867a5d2ff842622620501f1a35976b620cccf40fa6a6abe496052378face56a3\",\"4815\":\"3bd15f8769770ea9de412df8ce823505c7fd976a8f5aeae7363db8f0ae832b24\",\"4849\":\"01ab67c2ccc6aedefa1998414f4721f9952ff1c2fd00c52ec041559afff0e2df\",\"4850\":\"7a1b365ad8ac5a9cd6e0acbdcec57758b5cd3dd9fdc564c214fccaac0d213109\",\"4936\":\"6cbf8a9419e72a1d3997d6693fde14df3759cd3620c236edfb59f4ea989ed7a4\",\"4947\":\"b6babf93033a86ec03abfcd7483503b68094e6c01cb963674e68258ea9854b5b\",\"4963\":\"54afdd7614bff6d8ef959c8e18a9a7c502e0a5bf3fe4639a1ccf8e05d11e4434\",\"4968\":\"cb5d4e8bab21d5541f414896a1ee78f68abec16e53032c2bdef559ccf2a1bd8f\",\"5141\":\"1a0f018050feb017ce18c4876f7ee3f93bdcf1082836dedbbc8e1a97755153a3\",\"5331\":\"bdfa47da76f2bb010c3b10d70d42dda119139149a1c7a2a760ffa84247dcee02\",\"5332\":\"60a09d799ce494ff11f89d33120d06f27bc7d5decc575d57c4c445b704958572\",\"5333\":\"c23cd204926a5d4a3e16986e075008a9a631d50a5389bfc36afa0f3ac56bccc1\",\"5351\":\"62132a852ca4e535b7269c32f8e7599e15e721309e28897ba272a31460c89ba1\",\"5359\":\"3a8dc4eea857eb1d00ee9d0ed1df0370f465cfc4f4921ce443fc42172b538a74\",\"5364\":\"0c10316424d037b549c532653487116e56120b020eb2eed3a7c8e5dda3a058fb\",\"5365\":\"a063a7784aa38a7cae0fe430abd157f1ecd8e8731bd7d828e3f3e10546e78060\",\"5368\":\"9a6f51235a164928628a81eb1e57bb84675d58614776d99ac953d29323abc4f6\",\"5370\":\"718a2af0b9f1d0c4819054f32841765a05de74cca757ce725a5ee444b8680850\",\"5372\":\"b46212b16b66a04b4b2aff080c9a8998d0f82007d05e4e5f59992de7d4b73a6f\",\"5377\":\"20b1e2a03ee30614f573c6acd44b67cf2e3bddca865ec0fb5269700a38c3191b\",\"5378\":\"5abea32e01a84957719e48445a423dd69f2306080b629e6531fad643e0aabaa8\",\"5379\":\"23cb609393cddae3cf5cf7172a9381b81cd41bdccf1eace8def428ac27237cea\",\"5380\":\"9205c97eb1ca0f4cefaa68bbebe65982c1e7935ac208fdcf7c25f5acb7dfe263\",\"5393\":\"d1551bc6f109473e4c9bd4684cb8a22ef28c6f393f26aef32bf1d2aa311065aa\",\"5437\":\"299cd086eaa14d338257ac441e70aec6d3e1b522979c704a137c58ac87b752c8\",\"5438\":\"e22f9baa9fb4fe0df4d2c80b750fbb39391c89190581d4ffa78e5f4f66e6ea20\",\"5449\":\"da461a0c2facdad235f087b35701b48fe0c2a9f068b4fbdd1d3891434557b76e\",\"5474\":\"3d32e0a55c679820c92c2bff6856bfaf0cea7fcf1585a1cb0e945a0b678a7001\",\"5483\":\"19a59006df93789676d231cd18ed9e8369fc0569a81a8a17d3b7a3b772b3c9e6\",\"5502\":\"a629d9354156cca2a3f8b83536ed0f62b4c3a3b46685896565e177e5b60777b6\",\"5503\":\"78f7ad9d6bc1528a785fcee808c69e9749fa4dc362fe1afc6bfc9cacfb39ef60\",\"5504\":\"94835490c7daeb7c0da9aff13254c8f02a2b60cbda4b629ee936ed6460be8c30\",\"5507\":\"da9132601757257162241161fcd6e053561f8fe385d94e264fccf640b5b486bd\",\"5516\":\"62b4edb6dc83e3a9a9169622af0dd17b9caa92d49eb7a4a386640cb3feec72f7\",\"5518\":\"4721bdc32b4af44736d3ea852039944fc43065d8a9c5e8ffd881ce71bd165ff3\",\"5542\":\"b91b2b866182bc1237587f8223f0ab845a2f572adbd9c0422d1fb78f599859d7\",\"5657\":\"dec3553ac015214642a4d9c9f7ed7ad9b796c7fd5cf968c675a5348028671a96\",\"5658\":\"548e2b4966a17e1909ccb4809bb130589f0b46bc62511328cfb49a87295093a6\",\"5791\":\"89beb6dd826533afd738fbfdcd74aa8004e399033039cbbed1000f6a9fb9cb0a\",\"5795\":\"363e39c0b642c76751484c7e49c3cdc3c2b0cdc9b241837cb0603508ee279f61\",\"5803\":\"9fb0a4fb9b471a4ff1475b3bf88040327646d57ca5c46f3fda54fd023100cc45\",\"5805\":\"cc714a0362799d646290f8449327ce0f37bacc703afd299253991e9ce7f2e70a\",\"5808\":\"5392b61fdf2b2df21c144e61d640218bb820c850a33740a3f438174de0da899f\",\"5811\":\"44852a6e9a1eae15d978d7d1a0626a2d570149bb3ceb6926d3d7abe8b71c29fb\",\"5819\":\"1595a8321dd96f3cb6f4410688bde4c070dd2466157a7637fe78a8c069a24814\",\"5830\":\"f44437fe7dbb4418360dbbf96be3eeae9df96babc24f0201d622bdef13078143\",\"5831\":\"402e41a26614d545b3208e073ba3a9d48790f63a681969373091fe74f54e172b\",\"5863\":\"bc4db41ca0dede1184831e80a72820d10b8e3c40014cb2f7812beffba6c8ed0f\",\"5866\":\"189c48cb4b8356c9ae7ed692788db1e072b75e5a60085e5e8085bfebd0d2dfa1\",\"5887\":\"d2d1a8c9bfd846f041c2effe8ba19314b6315e678f6b7f38f03d6d4791b69905\",\"5888\":\"ab4f4a738887800ed815b78684643f4a5cc779435527e84bdb61d88cfdb3fd5a\",\"5889\":\"5c0a89811b971c4565d2e825650c5af2255e932746cd86e1babc36871f82498a\",\"5913\":\"9eca69890fa1d5d150a27f51d7be5e80b65daf7984658faf070dc4c04cb27350\",\"5931\":\"6ab27226f6d6afe5012d00610348d148147f62c3d1cf698c8c668cd608db6e13\",\"5936\":\"3135a4f44c87a51cddec90b85694b3bf2d0fda13141e483d3b492b96753d01dd\",\"5953\":\"84b7d2c49146c922b48d25da7ed2cc30d27307ebcb779ad9781773d4703a286b\",\"5978\":\"eac79f6b52e7f5e26be1c184ee26688f3f9b64a910f05d61e18d6fd2c2d3102a\",\"6017\":\"825552e8aa9a31329c5224adcc0279b2cec6e8e8298f184edb8987ab89a3149c\",\"6021\":\"987806fe28aaf1df1b42a4d14d46bf41db8742cdca53bd8a89b81dac07291649\",\"6076\":\"4497537378d06b960bd426118ddb33db2cd52ad101a70592544f4d7d889cc953\",\"6078\":\"a9d7f51e8a209074e4dc3e28668491cbd3d38a697dc1388829a3eacddd4462d6\",\"6097\":\"01e1e4995e4aaa33928619591d94035c088c4d643dbee49f544d226184756d51\",\"6103\":\"d42db94a226c1d5d3da21ec2c775d35a296d66eee98dc09330b3b0c2a0b687a6\",\"6179\":\"6374906f199435e5d8c243b2db12f965a65184c0cfd735916f5533228e778abe\",\"6220\":\"6984f89c852c10a7b70ba193e82b56cb6d67a96991b106810cba0c2b67f91735\",\"6258\":\"019f80de7123aad877dddc3a24d576a4d7ea14ebd2ecaa4616332d8c57daa533\",\"6261\":\"52e601b7640e46cd5e6b82c78d4edad88e474e4b656a56f93b922a68ebed2c6d\",\"6327\":\"f386c14ec526e60b1200a9cde494b7e402d9042c06c6e794da45a9e66c9124dd\",\"6337\":\"7343cb357eee192e98184b7468ea15bdd6ecc8368b7967128f2d36bb41fd9f73\",\"6379\":\"29dd139303769dd433a83e662e62ab67cefc274022d6c08ed52b47873a6b0e0b\",\"6389\":\"19b31d33f2099588c8c9ff20578981b5d21a5a432eec268436c14417ad693c1c\",\"6460\":\"00383bbfaacafe7d55fd45971037ddbe2a23a4000c7cc9194d38b6d0e55d7fd1\",\"6469\":\"47283dee5c4e3c4feed11e02c037236d00badbb165922996cdb2e9ad10bf69d3\",\"6611\":\"6076fefd45b08c06a4282533d3c231e88af4d57f8af38b6b9ebeba33e6a8e136\",\"6615\":\"21494e920ae232526ce9fa4b062989d9dea95c7f2697ea63e2f4876743927e98\",\"6761\":\"3f441335680047d4462744bad586e533d331a949683cdf3af2a24438637368cc\",\"7191\":\"c98ec74ef5d8590e9374733efb3049489ec1ad4091538335fe50c454c9afa2b1\",\"8307\":\"bd5e64c3e9ea6e5127730e3f41e9318ac3a0bcb8c3ff0bf4e08e3c4dc4e5ac8a\",\"8315\":\"dc6bc5fda073746f3b4186d7f45c168576aae7c2c753d98c6181067f1fb5920a\",\"8343\":\"8a4bc4fc98001570c861760a10c4d282b647a94906b68c65504ed84dc3133c21\",\"8345\":\"9b23ceadb9dc47fecd8270d613e155962748c9eddcba3982918f595e8be8a45b\",\"8350\":\"9c69ccd50e5fe25d4f2da1eb1bef6e11e417b407a74064bb16dcfbe88eb66e7b\",\"8883\":\"64d9ab13aba6be0295976cdbde3aaa01bd2dd85cc94d48ef85751e3ec4ca80c3\",\"8945\":\"c9c408afa7934f85e5b4a53f7bb0e4488a52688221e73590f740960ac1a2422b\",\"8950\":\"8179c0241e3b1af4c71b9f904978aaa07e875a30f7962faac8ebc6440d8b9bd8\",\"10011\":\"98980dca5073ee0187930333f0fa0ce517737acaa9d3873492246dafb25a6767\",\"10036\":\"f7cc11573eae031ddb62fb8768a6a7486c1d49b02ce99ac329cd517c5e26561d\",\"10095\":\"2c41d4cf4edbd6090244111f2cb4b6f4f15cafa16b3a28dc849f3727291d3561\",\"10098\":\"1de0271cdca6d03c10efd6ed11274254287e3847e2f140da6e25582390a7d55c\",\"10101\":\"987cbd1b3c9bc44ac6d45ba46cfeccede728454a8d3c2a282c3e29e310b5b52f\",\"10404\":\"bd42c5a03136cd4c0f373edd4b28f7d55d2e7c77e59c2ecff1202d7f2ddbe6e9\",\"10603\":\"0a89136283c9b424c08d5d8b9ccebad163d22ca160e818e7b63a86a89a5b1fd0\",\"10635\":\"0997e744d92450438bce85e59a2ff3b4971f7f78f2ac499acb094dd2f96b2444\",\"10639\":\"d58fc11868a1141f2bf9b3f836da470c471f323d48967debb87e7cb850f36df1\",\"10883\":\"c34ecbafe948d2845cde5920f50b67234d99d655d89d44ea58c11e5d43460432\",\"10887\":\"3ed0d34133795c641c12a7dc39265b2e6dd4bce125f3c40318dbb785baefe4b4\",\"10925\":\"5adfc2fe237e8e3848c4463143987a83e3fa0019f7681d4a134de4c04ca5ecaa\",\"10951\":\"6df272c33f44f667d5d0e9039d5889cee40d80a40f7aa757e3d602b780b7b575\",\"11000\":\"eeb8bfa6f16080a225a4c7e279bf7f1cfd468ee9fdd13b06b5d25d6a28bc060f\",\"11249\":\"f328594a3c92a77a2d831365c7946eeef7f572ec671f969c685a347a5fb3f163\",\"11259\":\"1de3868964e8ba8d22ff55c7902561c18a577c2c126324afeb864b8a086d8e2e\",\"11286\":\"d200b1d3fc15800dfa8fb05b20341a71d9d20b64cc40f96a80cabb085d4e11fc\",\"58144\":\"05bafb91e8fc18cc283b3c5591bd0964ff6dd56646581e30de53cf3332b03558\",\"58227\":\"19e83a2b926bca376ef47bf857799ac6bd5c2ee8be800d189d3f34bf258f9765\",\"65000\":\"9a3a9fb3cd03ea11168447d3f4deeb1af84dcfec9e20ceb315b1f1ac843cbaf8\",\"65010\":\"dac50e88e08a91efc98f6a63402a69b47eb2ecf63374c7291cb3c9570d296381\",\"65013\":\"917864d9dd68b7f19966c41564cee0af6a9f501ab5213664ebf630de4588c32e\",\"65022\":\"e388310f968fbe0093d8099441722530b0048532d3f89c3b8a5e4b8fbb8d2868\",\"65023\":\"8d28a2b36431de0f277170b285f52779f488fba06a59492e4bf164df74b04c0d\",\"65030\":\"ef94e1b975c44d240ea7210b90acd182efbeb4a1683d3a4a652c66cb5b09e40a\",\"65031\":\"411a4d19dbaaab8fb5097cf5dc1e69a3fc6f6894d4de4f6d043710b460d4146b\",\"65062\":\"840bad16fc134e509898f464929d3125133ab25e82a872adff53faffeb2755ed\",\"65088\":\"d203b6f1d24a82c1b9ea914db124b520d1ad6c32b19a729b0ce930ce7db1840a\",\"65090\":\"979e6b66678f844781f261c75934027d9d5edf7747039aebc283a8bba18930ae\",\"65091\":\"6df43d9ea3fa103f78b8b04d926c2e11079446ba57bbe630e7f9cc62e63e623a\",\"65096\":\"b2ff6993c76ef04bfd8fa9eb9981962c6057aeddd41cb91b5f7c6329c1c9ef17\",\"65115\":\"881d7e8b84039f574272d5cfe555e9b312186b28b76c1634ba0faa5a00f0e0af\",\"65123\":\"15c134a248f337288dc3d92cd86d12482031f16f2f50afd1ebe280c3af7a6fba\",\"65124\":\"3848f25d95e6f4631fee74d74b4863041b75a43dc7a1ba9342cce04ff8e356d3\",\"65138\":\"62ac1bc0b39797789d113f7fe0201314ff3686b7e1010f46b648ddd41c615d56\",\"65142\":\"25d27c5301a30f332bccfe495ae075c6a4d143a50fb779948e82de9ca3f36354\",\"65233\":\"dca22fff3e4a52ebf84e051b046fa1857896e97d8f3c8f336fa2fb727cc13e56\",\"65238\":\"677c1de0c96cd3213d9e0560cee11693eac65839649a45827253173171e81f2a\",\"65245\":\"9afbd964bb7572ece6157fa95c3a6cd3b9996389359339f81d892c223acda08e\",\"65270\":\"0116e49310c8b83541c5c690220702cec33ccb2c45b7222f7816c7793c8a1c02\",\"65294\":\"c88e77e6eb1a91bce03f32141abd8095beaf9eb3a57a9979e64026cd6dd98ed7\",\"65310\":\"070f2e05eb086a64bbeca068518c02187572489c1a4cdd9544f59b265dfdf32a\",\"65311\":\"75fa6063cac11c56e558c6d89962283d6aba66c4ec0e6359cf73bcaa611bec5b\",\"65313\":\"2d67eb2e970c8cdbbd72979f61be35a61818a24ecdb7970135a322afa6ebce2b\",\"65316\":\"665a153829071245aba25baaf1f2392944234a0e78a41753699e503966990663\",\"65324\":\"6074be2ec05f57a5dfb0b9f6a6716aed3271157468c78be02af6fec5cb6f2b9a\",\"65325\":\"ec9601978f71fcd0b3b603c0cfec5b00f3da9d4dc3486c04d8d9795d7c53ab78\",\"65347\":\"13c512f7b04c052a3e4d398fe6a0872310848e110379a4c37543761575cd6c0c\",\"65349\":\"2dbcaa568f358dcd8f2f511725badc4a9bb3443a33961a9d171c6f746452d21e\",\"65373\":\"93eb678281fabd809349a299766d5fc7d69de8a376f331e1bb7d1468edf3563f\",\"65375\":\"7b40261ef6a5e2c5046a7b394da458af7f50da9ee0ff0ccba072e179f146c315\",\"65384\":\"a9eb2f9c08d7bb131b2535db6492b3c51a343fd2f0e5d8b47a41e137fb3f00fd\",\"65392\":\"a23f84d1f5b73d336ddc291bc3e41857d32dc63f5c045f246aa820b88e4e7790\",\"65393\":\"bebe523bc9068109efa0e27657b5853984949510e24f02d1f6b0bd9131536bbe\",\"65394\":\"f983536307840f5e4a1e22db9317a0f9c814f890c372eb55f5b92932b08c1e27\",\"65395\":\"d97f4dc226d46bdab18f9a14b08dc071a1454e422cac255c0040887568ad1b0d\",\"65396\":\"2060e4e2b796503d258c65d85d106ba5a4747566a5efecd52a1c69d23c41138f\",\"65397\":\"09dfe0f2679e5128fdf5aa5f2aee24ccb1c9a068bdc5ea09363f52655fa6e6ea\",\"65404\":\"a1b93fd150ae534971e08537b5188d831d37d7709991596cabf86d2972404017\",\"65405\":\"108e6fe8cebdbb1de631badd409b4283d47e4873c3bff7212cb92a3e09bcb166\",\"65408\":\"7ce420939643cbd8d1df7166c9e0bd26051d4a7ee3a0d6b955337f9dc1eeff40\",\"65414\":\"ff092be2986501d158eab6f7f09274a1d9a0ed71be709d8b742da6717634f653\",\"65436\":\"1270077eb874a5eebc16116ca67558522ef053c414519b049579e2b7d6ef8e40\",\"65464\":\"0929f4c34146723fd45d7d33e7a3ae82af56fe65b93a6c46f54c99a121eb81e6\",\"65465\":\"ddae7e008f59824c4a99ce257e28a9e33ccd5c93799db07b9b99da9e905b5bfb\",\"65467\":\"aa35cb69e39fd6e9aa1e5a7b22a724fd787ad5e376135d43b33093b9bcb5d606\",\"65471\":\"a74abf9de209fedcfc75aa5a1048c1f32fa14efbc1ff3bac17a3dca705e0aded\",\"65473\":\"5a995599d755f5ed7907d0597cf3a248597f18b45aee43663b93e90326257cd8\",\"65479\":\"1c9ef33e96d2afb530a3cc5f6775f84d08139ed35bf9bdc07c514a5a6e27ea8f\",\"65503\":\"7f2495f8484849403e3175e334c0e55ff0dafdb7f35154aca65f51649256473c\",\"65521\":\"af96b7a5633783967f7417dc735979ff211e578baef579adbd6fe32062c696ab\",\"65531\":\"2ea4f0a0950e94bd1e692f3d3be785994842ec833589cffeff7252faef46f134\",\"65533\":\"665c58d0fd71275bf31a74f2a8c392915ed20205c61f0d487ccdf374a67bca5e\",\"65551\":\"1e3c1f1a8a5b4ba9a243f9a59b9d403a44d4c476ef213f3f7325c5bf5910d6cf\",\"65555\":\"1a56c61f42627d1d8e606a03b15d947f9e6ef6068fa6a59bc093e8bcaabd8bf4\",\"65632\":\"de260c6d7519dbc2bff3d09e11ebb2e5c96135934edee93721c79707cc0e0ec9\",\"65641\":\"c5658abc1679c7398e668cdc6065ab18d17371fd8c3f351fdc1af80367fa4795\",\"65651\":\"5e075e42e72d922d1e084de41a3fa7c451a808eba9e3d1afe590dd6cdf7fe208\",\"65652\":\"6cea7662f67c7ee0bd0cf31c450cad06ebb905128882889f194676c50f2cbe6c\",\"65658\":\"6553b7d4567a65bcea160c8ad691dd6a40980b718514808e0d38fa3ec15a8eec\",\"65659\":\"dde2ab18139d481f7d69a08c67a855e07d714a53b3356db002743704c572fbdf\",\"65664\":\"959eb43433383e94da74fe6869846b25da8eb8500e465f782c597e86d55881fc\",\"65665\":\"75926dc0b96f3d60baba60ef7c379231bc8f4af45616b698caea049bd54d2e96\",\"65679\":\"590c23c972ec22274e5054e93e91848a9451a94ce66bbae722503d602f0b071b\",\"65683\":\"5d7006d12eae9c90fc8296dde39eb65bcf3deedd641a9424cc54f8c537533a48\",\"65687\":\"cf2840fb12c4961c9b7287074163b9241a34f18eeb9e1de4d6e8b06a03cccece\",\"65689\":\"e1a1190bf64979211dcd9ff8e4ef2b6084dc230a783a8f3d6e6409a584eef048\",\"65691\":\"b1cb67e4509b2c850e13ffcd7784dbd1aa9639d6c016a7050780cfc963e8a982\",\"65698\":\"64ea87967f9ea892fd4b6cce2cf9a4d0e9eb586688ac0e8b20e260829e8a7f7a\",\"65707\":\"89f65ff3a5d73698237c1267c098172896b861a45415e2e6cb4cf2dfe0932d60\",\"65709\":\"df4c883545812063775b86db795a22204ab0c76ca8471f9d8221d949cb8612c1\",\"65710\":\"605769650081e651f8290933c7a5177ca710dae2b3dafc624a0ed69a1a3cfe36\",\"65721\":\"504f64353cb197c1617f935eaab3a36d7b2fadd312e2c0cd7f7b3c4a73b6d018\",\"65735\":\"0646a786e4eab6cedb6eb1147873dd5907299e2173a83f19ce7676eda4c51989\",\"65795\":\"73fe71598c06040953184848c84bb0b6c90ccc3fb235b3e45e925894d7fcd5fc\",\"65807\":\"618b92f4e74a4345ec89f1a62cbd62fe422991c81147ecfcfafc82ad80ac4b6e\",\"65808\":\"0abbbcfd8ab89df66f8ab3d1e163a2e594a7bdcb568b2b717086d688b0c87a6d\",\"65810\":\"e55204e237acd403505f7dc8b0f16b986f20730ba1cbc037f412b87db01e9a00\",\"65815\":\"476a0cf7d237adc59a012c7d51936bb1963b773d0c3c931f33aadb5ac62731f9\",\"65816\":\"c0b071ed833ae63b5bbf87db191796b6d718ab9e32d541466571cf6cd093615e\",\"65834\":\"ab3cab1b87f0e692d39533dcf7bc9d68968e8683c5fcdd09c0e4557f39c27aec\",\"65843\":\"bb3dc2f987b2e25d30db13739714f709df03a65576c554a47b8070fe1f315532\",\"65845\":\"8d1b707a678027af9e1a38e87fed2fcc835c07e97bf89bdd382f1796f0e77490\",\"65857\":\"fc1780f51aacec0371233fee8ca7cc44658fd5767c9ee8f6ac6b792817e7e045\",\"65879\":\"1662446a81fd911dc7a4acaa900fbae09f6a330f615ceafe554c1a5ff59e3c4d\",\"65945\":\"b94de65a130c86af1e8993dadbd20f92fd3b7f789359b418f1e7af604b2a35c9\",\"65973\":\"2623ff903d470ce33ec0795360e2cab1713075083e1e7b2d594224d00cb90b74\",\"65974\":\"de7b3496aa6547937a19d6a9c55dc9bcd57fab469ebb6112176927123ab91fe5\",\"65985\":\"2bb1ec7af889e16f99c621b7451d086ffddaedbcae6d0e0a718a2ce57e73427e\",\"65991\":\"4c09dd436e20546a09dad0783734d8cfd3665402ae3e94642c46444024430c37\",\"65998\":\"727f3330d04525fff89f6674d97de85808f65f950395b3a4735af4fc11bf8fc2\",\"66002\":\"2c180487cc9564a84adebfc1070552bf6fadce94e4e7c911a5ee2f81b337beaa\",\"66003\":\"0d6c7ed4a369bb6524d7ff25afc104c7f1e945ebe64c7fd4352d6ac66f006d4f\",\"66015\":\"1ab103843023201ebc6dc3061894b0defea128fd8e769fc13336816c586348af\",\"66042\":\"c508e418c8503fa9e6aada2086772706a168eb8d13d083825541a20a11bc5b0d\",\"66098\":\"9ea646803a29eb272f1af1ea3fdc981b716c774625f1342629500518cec98315\",\"66108\":\"b57f6995893d18e736d49eba05670975492a031a6f992054c0c56505a3cd2b96\",\"66112\":\"1399d0f769ce18e82e53827f2e6e91ba48120844d34cb768ae037e054803de26\",\"66123\":\"e4b8e7247c46af6885b40483bc6a0f8ac61b9fef3cda5c9023dbd2724580800f\",\"66125\":\"a7deb31b9482faa3e14c5c681f2be163019a766b58aa4ffd72980b6e459251ee\",\"66239\":\"c110578d7f01f1edba5c1677bd32151d0cdb5fbba475222795e80cb9feac0844\",\"66268\":\"494751727aac43c14db8b5b3162ff85e621d184657dd8bec35f03e89cbca3a27\",\"66276\":\"34fa4f11d66fa3bcbe38a096256380a03a5bdc640e706ea7add0e28481fa4cb3\",\"66278\":\"65d5a4369a57fc7fc94e9783ce88e4a541aa15dfec6ee228a29af6a51179bad0\",\"66287\":\"1d1d04f77b98d0bdf6f866cfbdf21541f7efa89d420fbd392fb6bd29a5c6d918\",\"66295\":\"f573462840dfc34b8083385011f15796bcc20ccd4e12f2b8c0f0d6d620348c4b\",\"66308\":\"62f04b3e0439d8e9035dfe48e17167975fb7a82facbbe2e137551937c2b9914d\",\"66326\":\"fa24fcd5d06c32cf11683a8966d56c7450aaa4eaa4ceb62ba6da6e9ed35e8822\",\"66347\":\"5c86b336a50e94bb6f1ebaa1b12431ed0d91a374a3d98db7e57aee929cee930e\",\"66351\":\"88eecd6e25f68ecb8a4330f3d089c1cb68e95a56b54d6e1627ff3cdad22bbe68\",\"66370\":\"99bac3bab7cfdfb7b99ab852dc5a13f1cba472c08a05eabc7c098cf635bddaf8\",\"66391\":\"1767f0d3a9bf034a59460bbbb555207dbd9c281d6a7adb40ef3910659e600dc4\",\"66401\":\"16f8349b94c655cfc42eba7be2cdbeb815cc6047242e9e517544f447e0c7be90\",\"66402\":\"31343256f6a1fe57bdeca05a8a67b13d3b6db0766ba7eff93877e481b3f28d6e\",\"66520\":\"4690a6f874ef83c05bbab7dbdd09b1f269c275588774a149c878bdf613da4a0b\",\"66523\":\"ffa98039746725db8d611c7cc13c35b21efb754f71f30685d566d3f076d6b7f9\",\"66534\":\"f05454520c7f160df1d6dec84a859085f8a8a10beeb4caac405d6f0f96b26888\"};\nif(input.status!==\"pending\" || !job.deliver || $execution.mode!==\"production\" ||\n   job.release!==input.release || version!==\"v1.9.0\" || hash(job.recipient)!==input.recipientHash ||\n   pins[row.id]!==hash(fingerprint(row)) || !Number.isSafeInteger(part) || !messages[part] || !ticket)\n   throw Error(\"FAIL: invalid release, recipient or record\");\nverify(row,version,messages);\nconst {subject,html}=messages[part];\nreturn [{json:{ticket,release:job.release,recipient:job.recipient,subject,html,part}}];"
       }
     },
     {
       "id": "7433c3fa-fb93-4dbd-9aad-000000000008",
-      "name": "Send enabled",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        1180,
-        110
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict"
-          },
-          "conditions": [
-            {
-              "id": "explicit-send",
-              "leftValue": "={{ $json.deliver }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "true"
-              }
-            }
-          ],
-          "combinator": "and"
-        }
-      }
-    },
-    {
-      "id": "7433c3fa-fb93-4dbd-9aad-000000000009",
       "name": "Send via Gmail",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        1410,
-        0
+        960,
+        300
       ],
       "parameters": {
         "resource": "message",
@@ -160,28 +139,37 @@
       "retryOnFail": false
     },
     {
-      "id": "7433c3fa-fb93-4dbd-9aad-000000000010",
+      "id": "7433c3fa-fb93-4dbd-9aad-000000000009",
       "name": "Record success",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
       "position": [
-        1640,
-        0
+        1200,
+        300
       ],
       "parameters": {
-        "jsCode": "if (!$input.first().json.id) throw new Error(\"No Gmail message ID returned\");\nconst job=$(\"Prepare message\").first().json;\nconst state=$getWorkflowStaticData(\"global\");\nstate.lastSentSlot=Math.max(state.lastSentSlot ?? -1,job.slot);\nreturn [{json:{status:\"sent\",number:job.number,slot:job.slot}}];"
-      }
-    },
-    {
-      "id": "7433c3fa-fb93-4dbd-9aad-000000000011",
-      "name": "Preview result",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        1410,
-        220
-      ],
-      "parameters": {}
+        "method": "POST",
+        "url": "http://127.0.0.1:8764/ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ticket:$(\"Verify before sending\").first(0,$runIndex).json.ticket,release:$(\"Delivery settings\").first().json.release,id:$json.id}) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": false
     }
   ],
   "connections": {
@@ -190,6 +178,17 @@
         [
           {
             "node": "Preview only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview only": {
+      "main": [
+        [
+          {
+            "node": "Preview result",
             "type": "main",
             "index": 0
           }
@@ -207,73 +206,33 @@
         ]
       ]
     },
-    "Preview only": {
-      "main": [
-        [
-          {
-            "node": "Choose number",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Delivery settings": {
       "main": [
         [
           {
-            "node": "Choose number",
+            "node": "Reserve once",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Choose number": {
+    "Reserve once": {
       "main": [
         [
           {
-            "node": "Read Arabic source",
+            "node": "Verify before sending",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Read Arabic source": {
-      "main": [
-        [
-          {
-            "node": "Prepare message",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Prepare message": {
-      "main": [
-        [
-          {
-            "node": "Send enabled",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Send enabled": {
+    "Verify before sending": {
       "main": [
         [
           {
             "node": "Send via Gmail",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Preview result",
             "type": "main",
             "index": 0
           }
@@ -285,6 +244,17 @@
         [
           {
             "node": "Record success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record success": {
+      "main": [
+        [
+          {
+            "node": "Verify before sending",
             "type": "main",
             "index": 0
           }

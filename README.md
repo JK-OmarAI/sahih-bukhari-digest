@@ -1,62 +1,46 @@
-# Sahih al-Bukhari Digest · حديث من صحيح البخاري
+# Sahih al-Bukhari Digest V2 · حديث من صحيح البخاري
 
-![Select a number for the current two-hour window, validate the Arabic source and preview a right-to-left email.](docs/overview.png)
+<div dir="rtl" lang="ar">
 
-**للمعاينة فقط** حمّل [ملف المعاينة](preview.json) وافتحه في n8n. شغّل المسار اليدوي لعرض النص ورقم الحديث ورابط مصدره. لا يحتوي هذا الملف على عقدة إرسال أو مؤقت. الترقيم يتبع النسخة الرقمية المحددة وقد يختلف بين الطبعات.
+نشرة عربية مجانية تنقل نص الحديث وشرحه كاملين من <a href="https://hadeethenc.com/ar/">موسوعة الأحاديث النبوية</a>. لكل حديث رابط مباشر ورقم الموسوعة وإحالته إلى صحيح البخاري. تختلف أرقام المصدرين. لا تُستخدم نماذج ذكاء اصطناعي لكتابة المحتوى الديني أو شرحه أو تلخيصه أو ترجمته.
 
-<!-- BW-VA1 -->
-## Workflow map
+للمعاينة، افتح <a href="preview.json">ملف المعاينة</a> في n8n وشغّل المسار اليدوي. لا يطلب الملف بيانات دخول ولا يتصل بالبريد. الإرسال التلقائي في ملف التشغيل معطّل بانتظار المراجعة.
 
-The manual export contains no Gmail node. The separate scheduled workflow ships inactive.
+</div>
 
-<img src="docs/visual-architecture/workflow-dark.png" alt="Sahih al-Bukhari Digest · Start → Choose number → Arabic source → Compose email" width="100%">
+**HOLD · Review branch.** [Manual preview](preview.json) rotates three examples locally. [Scheduled workflow](workflow.json) is inactive, has no recipient or saved credentials, and retains the two-hour UTC timer. The [V1 overview](docs/overview.png) documents the previous version only.
 
-[BLACKWALL SVG](docs/visual-architecture/workflow-dark.svg) · [Source references](docs/visual-architecture/SOURCES.md) · [Editable data](docs/visual-architecture/diagram.json)
+![Two-hour trigger, SQLite reservation, exact content checks and a Gmail receipt with four stop paths](docs/visual-architecture/workflow-dark.png)
 
-<details>
-<summary>System architecture</summary>
+[Editable SVG](docs/visual-architecture/workflow-dark.svg) · [Source map](docs/visual-architecture/SOURCES.md) · [Boundaries](docs/visual-architecture/architecture.png)
 
-![Sahih al-Bukhari Digest components and boundaries](docs/visual-architecture/architecture.png)
+## Source and coverage
 
-[Open architecture SVG](docs/visual-architecture/architecture.svg)
+[HadeethEnc.com](https://hadeethenc.com/ar/) supplies the Arabic text, complete explanation, grade, attribution and references. Keep attribution, the link and version with every part. Retain the source notice, allow free access, avoid advertising, and report corrections to the publisher. [Official API and terms](https://hadeethenc.com/ar/api-docs). The source material is governed by its publisher's terms.
 
-</details>
+The [offline snapshot](data/approved.json) contains the original export notice, download URLs, UTC fetch time, checksums and selected rows. Its filename denotes technical acceptance only. A separate owner decision governs delivery. On refresh the official CSV and SQLite exports must agree on IDs, text, explanation, attribution and grade. Arabic fields never pass through normalization before display.
 
-<!-- /BW-VA1 -->
+Only rows graded صحيح and attributed رواه البخاري or متفق عليه with an explicit, parseable صحيح البخاري citation qualify. Every cited number also needs a distinctive seven-word match in the [pinned V1 edition](https://github.com/fawazahmed0/hadith-api/tree/796b4dee5e50df901bebc7e85002677fa2758e3b/editions/ara-bukhari). Common phrases are excluded. Normalization applies only to comparison keys. Other matching numbers can suppress a repeat but are never printed as references. This is a conservative selection, not a complete edition or a scholarly ruling. Parallel narrations with different wording may need manual review.
 
-## Read before sending
+The v1.9.0 run checked 3,582 rows. It excluded 1,931 by attribution or grade, 1,205 by citation and 80 by edition matching. Of 366 eligible source records, 352 remain in an empty-history rotation. The selector stops on exhaustion. Do not clear history to restart it.
 
-Import [preview.json](preview.json) in n8n. Execute the manual trigger and inspect the subject, HTML and source URL in **Preview result**. This path makes one HTTPS request for the selected number. It has no email node and requires no Gmail credential.
+## Build and verify
 
-The [pinned Arabic edition](https://github.com/fawazahmed0/hadith-api/tree/796b4dee5e50df901bebc7e85002677fa2758e3b/editions/ara-bukhari) supplies the text. The workflow preserves its wording, escapes HTML and links back to the exact source file. It checks the structure of the data. Religious interpretation and authentication are outside its scope.
-
-| Source check | Result |
-| --- | --- |
-| Entries in the pinned index | 7,589 |
-| Additional decimal-numbered variants outside the rotation | 26 |
-| Empty integer-numbered entries skipped | 9 |
-| Integer IDs in one complete rotation | **7,554** |
-
-Each two-hour UTC window maps to one number. The next window advances the rotation even if a run was missed. The message includes book and in-book references when both are available. An ambiguous number, unexpected edition or missing Arabic text stops the run.
-
-## Optional Gmail workflow
-
-1. Import [workflow.json](workflow.json) separately. It starts inactive with delivery disabled.
-2. In **Delivery settings**, enter one consenting recipient locally. Choose your Gmail credential in n8n. Keep configured exports private.
-3. Only after review, set `enabled` to `true` in that node and activate the two-hour schedule. Manual runs remain previews. Disable delivery or unpublish to stop.
-4. Use a single active copy and avoid overlapping executions. Check the Sent folder before retrying an uncertain delivery.
-
-An HTTP request times out after 15 seconds. The workflow stops on errors. Gmail has no automatic resend. A successful Gmail message ID lets the workflow store its last window in n8n workflow static data. This best-effort guard depends on successful state persistence. Overlapping executions or a crash between delivery and persistence can still duplicate a message. Monitor failures in your n8n instance.
-
-## Reproduce the checks
-
-Use Node.js 22 or newer. No npm dependencies are required.
+Use Node.js 24 with node:sqlite and Python 3.11+ with SQLite deserialize support. No npm or pip installs are required for the core. Run in the checkout root.
 
 ```sh
 node build.mjs --check
 node --test test/digest.test.mjs
+python -B test/source_test.py
+node scripts/check-source.mjs
 ```
 
-The tests run offline and simulate the exported Code nodes. To check the pinned index over HTTPS, run `node scripts/check-source.mjs` or pass a local copy of the index as its first argument. This verifies the rotation against the complete index without making thousands of individual requests.
+Prepare each release in a separate clean checkout with `python -B scripts/release.py`. This downloads fresh exports over HTTPS, verifies the pinned comparison index, writes the snapshot atomically, replays raw data, regenerates exports, checks live REST samples and runs offline tests. Any failure blocks release. Keep the installed snapshot unchanged during preparation. The source client uses a 20-second socket timeout and up to three attempts for transient failures. Raw downloads stay under the ignored .private directory. Recheck them locally with `python -B scripts/audit.py`. The running digest uses the pinned local data without network access to the publisher.
 
-Edit [the selection and formatting logic](src/digest.mjs) or [the workflow builder](build.mjs), then run `node build.mjs` to refresh both exports. The offline suite does not verify a deployed scheduler or Gmail delivery.
+Run `node scripts/isolated.mjs /path/to/n8n/bin/n8n` against an installed n8n CLI. This imports the preview and a test-only copy in a disposable profile. A manual trigger simulates production mode. An in-memory loopback mailbox replaces Gmail, and a 1,600-byte test cap exercises multiple parts. No live timer or real mailbox is tested. Tested with n8n 2.45.7.
+
+## Handover and recovery
+
+See the [operator runbook](docs/OPERATIONS.md) before migration. A HOLD import cannot enable sending. Each scheduled message requires a release-pinned record, literal comparison of both fields after HTML decoding and a reservation. The normal 80,000-byte HTML budget fits every selected record in this snapshot. The splitter preserves complete graphemes and whitespace. A receipt advances one part at a time. Any uncertain send requires reconciliation.
+
+There is no paywall, advertising, AI provider or fallback content generator. No live deployment or delivery is implied by this repository.

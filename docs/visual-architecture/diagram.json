@@ -1,91 +1,51 @@
 {
-  "title": "Sahih al-Bukhari Digest",
-  "context": "n8n  /  DELIVERY OFF",
-  "summary": "The manual export contains no Gmail node. The separate scheduled workflow ships inactive.",
+  "title": "Sahih al-Bukhari Digest V2",
+  "context": "n8n   /   DELIVERY OFF",
+  "summary": "Each part carries a source link. Only a Gmail message ID allows the next part to leave.",
   "references": {
     "1": {
-      "title": "Preview",
-      "spans": [
-        {
-          "file": "preview.json",
-          "start": 1,
-          "end": 153
-        }
-      ]
+      "file": "scripts/refresh.py"
     },
     "2": {
-      "title": "Selection",
-      "spans": [
-        {
-          "file": "src/digest.mjs",
-          "start": 2,
-          "end": 32
-        },
-        {
-          "file": "workflow.json",
-          "start": 1,
-          "end": 303
-        }
-      ]
+      "file": "src/ledger.mjs"
     },
     "3": {
-      "title": "Composition",
-      "spans": [
-        {
-          "file": "src/digest.mjs",
-          "start": 33,
-          "end": 60
-        },
-        {
-          "file": "workflow.json",
-          "start": 1,
-          "end": 303
-        }
-      ]
+      "file": "src/digest.mjs"
     },
     "4": {
-      "title": "Delivery",
-      "spans": [
-        {
-          "file": "workflow.json",
-          "start": 1,
-          "end": 303
-        }
-      ]
+      "file": "build.mjs"
     }
   },
   "flow": [
     {
       "icon": "clock",
-      "label": "Start",
-      "detail": "Manual or every 2h",
+      "label": "Every two hours",
+      "detail": "UTC schedule",
       "sources": [
-        "1",
-        "2"
+        "1"
       ]
     },
     {
       "icon": "book",
-      "label": "Choose number",
-      "detail": "Skip edition gaps",
+      "label": "Reserve once",
+      "detail": "SQLite history",
       "sources": [
         "2"
       ]
     },
     {
-      "icon": "search",
-      "label": "Arabic source",
-      "detail": "Fetch and validate",
+      "icon": "shield",
+      "label": "Verify both fields",
+      "detail": "Text and explanation",
       "sources": [
         "3"
       ]
     },
     {
       "icon": "mail",
-      "label": "Compose email",
-      "detail": "Preview by default",
+      "label": "Gmail receipt",
+      "detail": "One part at a time",
       "sources": [
-        "3",
         "4"
       ]
     }
@@ -93,40 +53,40 @@
   "branches": [
     {
       "parent": 0,
-      "condition": "Invalid recipient",
+      "condition": "Disabled",
       "icon": "stop",
-      "label": "Stop delivery",
-      "detail": "Before fetching",
+      "label": "No delivery",
+      "detail": "Preview is separate",
       "sources": [
-        "2"
+        "1"
       ]
     },
     {
       "parent": 1,
-      "condition": "Slot already sent",
-      "icon": "clock",
-      "label": "Skip delivery",
-      "detail": "No new item",
+      "condition": "Seen before",
+      "icon": "flow",
+      "label": "Skip duplicates",
+      "detail": "Check prior numbers",
       "sources": [
         "2"
       ]
     },
     {
       "parent": 2,
-      "condition": "Invalid text",
-      "icon": "shield",
-      "label": "Reject response",
-      "detail": "No email built",
+      "condition": "One change",
+      "icon": "stop",
+      "label": "Block message",
+      "detail": "Keep the reservation",
       "sources": [
         "3"
       ]
     },
     {
       "parent": 3,
-      "condition": "Enabled + live",
-      "icon": "mail",
-      "label": "Gmail send",
-      "detail": "Record slot with ID",
+      "condition": "No confirmation",
+      "icon": "search",
+      "label": "Review Sent",
+      "detail": "No automatic retry",
       "sources": [
         "4"
       ]
@@ -135,114 +95,99 @@
   "routes": [],
   "architecture": [
     {
-      "name": "Manual export",
+      "name": "Before release",
       "nodes": [
-        {
-          "icon": "play",
-          "label": "Manual trigger",
-          "detail": "Choose current slot",
-          "sources": [
-            "1"
-          ]
-        },
         {
           "icon": "book",
-          "label": "Pinned edition",
-          "detail": "Read one narration",
+          "label": "HadeethEnc.com",
+          "detail": "Arabic CSV and SQLite",
           "sources": [
             "1"
           ]
         },
         {
-          "icon": "text",
-          "label": "Preview result",
-          "detail": "Inspect subject and HTML",
+          "icon": "search",
+          "label": "Direct citations",
+          "detail": "Check the V1 edition",
           "sources": [
-            "1"
-          ]
-        }
-      ],
-      "note": "The preview needs network access to the source. It has no timer or delivery step."
-    },
-    {
-      "name": "Optional delivery",
-      "nodes": [
-        {
-          "icon": "clock",
-          "label": "Two-hour timer",
-          "detail": "Check mode and slot",
-          "sources": [
-            "2",
-            "3",
-            "4"
+            "2"
           ]
         },
         {
           "icon": "shield",
-          "label": "Source checks",
-          "detail": "Compose right-to-left text",
+          "label": "Local snapshot",
+          "detail": "Keep text, source and version",
           "sources": [
-            "2",
-            "3",
-            "4"
+            "3"
+          ]
+        }
+      ],
+      "note": "A failed refresh stops the candidate. The installed snapshot remains available offline."
+    },
+    {
+      "name": "Scheduled path",
+      "nodes": [
+        {
+          "icon": "clock",
+          "label": "n8n",
+          "detail": "Two-hour schedule",
+          "sources": [
+            "1"
+          ]
+        },
+        {
+          "icon": "shield",
+          "label": "Local gateway",
+          "detail": "Reserve and verify each part",
+          "sources": [
+            "3"
           ]
         },
         {
           "icon": "mail",
           "label": "Gmail",
-          "detail": "Check message ID",
+          "detail": "Confirm the message ID",
           "sources": [
-            "2",
-            "3",
             "4"
           ]
         }
       ],
-      "note": "Only an enabled production schedule can send. A missing message ID prevents recording success."
+      "note": "The gateway persists the receipt before the next part. An uncertain send stops the queue."
     }
   ],
   "social": {
     "icon": "book",
     "title": [
-      "One narration,",
-      "ready to preview."
+      "Can the reader",
+      "check the source?"
     ],
     "items": [
       {
-        "icon": "clock",
-        "label": "Choose a time slot",
-        "detail": "The selection changes every two hours.",
+        "icon": "book",
+        "label": "Follow the citation",
+        "detail": "Keep the two numbering systems separate.",
         "sources": [
-          "1",
-          "2",
-          "3",
-          "4"
+          "1"
         ]
       },
       {
-        "icon": "book",
-        "label": "Check the narration",
-        "detail": "Match its number and Arabic text.",
+        "icon": "shield",
+        "label": "Check every character",
+        "detail": "Compare both fields before delivery.",
         "sources": [
-          "1",
-          "2",
-          "3",
-          "4"
+          "3"
         ]
       },
       {
         "icon": "mail",
-        "label": "Preview the message",
-        "detail": "Delivery stays off by default.",
+        "label": "Open the original",
+        "detail": "Include HadeethEnc.com on every part.",
         "sources": [
-          "1",
-          "2",
-          "3",
           "4"
         ]
       }
     ]
   },
-  "revision": "e0b73e2bd054b6c93e4a7b2863660dcfd742158a",
-  "visibility": "Public"
+  "revision": "feature/hadeethenc-v2",
+  "visibility": "Private"
 }
